@@ -1,10 +1,11 @@
 // Día a día de los adultos: ¿quién eres?, Hoy, Tareas, Ocio y Semana.
-import { useState } from 'react'
-import { addDays, dayMonth, longDate, mins, weekStart } from '../lib/dates.ts'
+import { useEffect, useState } from 'react'
+import { backend } from '../lib/backend.ts'
+import { addDays, dayMonth, longDate, mins, relDay, shortWeekday, weekStart } from '../lib/dates.ts'
 import {
   adults, byOrder, canDo, doneOn, freeTasks, groupByZone, iconOf, isDue, kidDay, kids, logOf, minutesOn,
 } from '../lib/logic.ts'
-import type { Member, Task } from '../lib/types.ts'
+import type { Member, Task, TaskLog } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
 import { SortableList } from './sortable.tsx'
 import { Avatar, btnGhost, btnPrimary, card, Chip, h2, h3, Icon, inkOn, Logo, nav, Page, PinSheet, Sheet } from '../ui.tsx'
@@ -153,18 +154,20 @@ export function Hoy() {
 }
 
 // ───────────── Tareas ─────────────
-const FILTERS = [['daily', 'Hoy'], ['weekly', 'Semana'], ['monthly', 'Mes'], ['all', 'Todas']] as const
+const FILTERS = [['all', 'Todas'], ['daily', 'Hoy'], ['weekly', 'Semana'], ['monthly', 'Mes']] as const
 
 export function Tareas() {
   const { data, day, me, doneTask, claimTask, freeTask, upd } = useStore()
-  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('daily')
+  const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('all')
+  const [whoFilter, setWhoFilter] = useState<string | null>(null)
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<string[]>([])
   const [sel, setSel] = useState<Task | null>(null)
   if (!me) return null
 
   const active = data.tasks.filter((t) => t.active)
-  const inFilter = (f: string) => active.filter((t) => (f === 'all' ? true : f === 'daily' ? t.frequency === 'daily' && isDue(t, day) : t.frequency === f))
+  const byWho = (t: Task) => !whoFilter || canDo(data, t, whoFilter)
+  const inFilter = (f: string) => active.filter((t) => byWho(t) && (f === 'all' ? true : f === 'daily' ? t.frequency === 'daily' && isDue(t, day) : t.frequency === f))
   const shown = inFilter(filter).filter((t) => t.name.toLowerCase().includes(q.trim().toLowerCase()))
   const waiting = kids(data).filter((k) => kidDay(data, k, day).unlock?.status === 'requested').length
   const selLog = sel && logOf(data, sel, day)
@@ -184,7 +187,7 @@ export function Tareas() {
       <header className="flex items-start justify-between gap-3">
         <div className="flex flex-col">
           <h1 className="m-0 font-display text-[28px] leading-[34px] font-semibold">Tareas</h1>
-          <div className="text-sm font-bold text-muted">{active.length} en casa · {inFilter('daily').length} tocan hoy</div>
+          <div className="text-sm font-bold text-muted">{active.length} en casa · {active.filter((t) => t.frequency === 'daily' && isDue(t, day)).length} tocan hoy</div>
         </div>
         {waiting > 0 && (
           <a href="#/ocio" className="flex min-h-11 items-center rounded-xl bg-soft px-3 text-[13px] font-extrabold text-accent-dark">
@@ -194,9 +197,19 @@ export function Tareas() {
       </header>
       <input type="search" placeholder="Buscar tarea" aria-label="Buscar tarea" value={q} onChange={(e) => setQ(e.target.value)}
         className="h-11 rounded-[14px] border-2 border-transparent bg-white px-3.5 text-[15px] font-bold outline-none placeholder:text-muted focus:border-ink" />
-      <div className="flex flex-wrap gap-2">
+      <div className="-mx-5 flex gap-1.5 overflow-x-auto px-5 [scrollbar-width:none]">
         {FILTERS.map(([f, label]) => (
-          <Chip key={f} on={filter === f} onClick={() => setFilter(f)}>{label} · {inFilter(f).length}</Chip>
+          <Chip key={f} small on={filter === f} onClick={() => setFilter(f)}>{label} · {inFilter(f).length}</Chip>
+        ))}
+      </div>
+      <div className="flex items-center gap-2" role="group" aria-label="Quién puede hacerla">
+        <Chip small on={!whoFilter} onClick={() => setWhoFilter(null)}>Todos</Chip>
+        {[...adults(data), ...kids(data)].map((m) => (
+          <button key={m.id} type="button" aria-pressed={whoFilter === m.id} aria-label={`Las que puede hacer ${m.name}`}
+            onClick={() => setWhoFilter(whoFilter === m.id ? null : m.id)}
+            className={`flex size-11 items-center justify-center rounded-full border-[3px] ${whoFilter === m.id ? 'border-ink' : 'border-transparent'}`}>
+            <Avatar m={m} size={34} />
+          </button>
         ))}
       </div>
       {groupByZone(data, shown).map(({ zone: z, tasks: list }) => {
@@ -214,7 +227,7 @@ export function Tareas() {
             {open && (
               <SortableList items={list} onMove={(from, to) => reorder(list, from, to)}>
                 {(t, handle) => {
-                  const l = isDue(t, day) ? logOf(data, t, day) : undefined
+                  const l = logOf(data, t, day)
                   const m = l && who(l.member_id)
                   return (
                     <div className="flex min-h-11 items-center border-t border-chip">
@@ -225,10 +238,12 @@ export function Tareas() {
                       <button type="button" onClick={() => setSel(t)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
                         <span className="min-w-0 flex-1 text-sm font-extrabold">{t.name}</span>
                         <span className="text-[13px] text-muted tabular-nums">{t.minutes} min</span>
-                        <span className="flex w-[76px] items-center justify-end gap-1.5 text-xs font-extrabold">
-                          {m ? <><Avatar m={m} size={20} />{l.status === 'done' ? 'Hecha' : 'En ello'}</>
-                            : isDue(t, day) ? <span className="rounded-[9px] bg-chip px-2.5 py-0.5 text-accent-dark">Libre</span>
-                              : <span className="text-muted">Hoy no</span>}
+                        <span className="flex w-[88px] shrink-0 whitespace-nowrap items-center justify-end gap-1.5 text-xs font-extrabold">
+                          {m && l.status === 'done' && l.day === day ? <DoneToday m={m} />
+                            : m && l.status === 'done' ? <span className="flex items-center gap-1 text-muted" title={`Hecha por ${m.name}`}>Hecha {shortWeekday(l.day)}<Avatar m={m} size={18} /></span>
+                              : m ? <><Avatar m={m} size={20} />En ello</>
+                                : isDue(t, day) ? <span className="rounded-[9px] bg-chip px-2.5 py-0.5 text-accent-dark">Libre</span>
+                                  : <span className="text-muted">Hoy no</span>}
                         </span>
                       </button>
                     </div>
@@ -262,12 +277,56 @@ export function Tareas() {
                     ? <button type="button" className={btnGhost} onClick={() => act(() => freeTask(sel))}>Dejarla libre</button>
                     : <button type="button" className={btnGhost} onClick={() => act(() => claimTask(sel, me.id))}>Me la pido</button>}
                 </>}
+          <TaskHistory task={sel} />
           <a href={`#/tarea/${sel.id}`} className="flex min-h-11 items-center justify-center gap-2 text-sm font-extrabold text-ink underline">
             <Icon name="pencil" size={16} />Editar tarea
           </a>
         </Sheet>
       )}
     </Page>
+  )
+}
+
+// Hecha hoy: la redondita de quien la ha hecho, con un check.
+function DoneToday({ m }: { m: Member }) {
+  return (
+    <span className="relative" role="img" aria-label={`Hecha hoy por ${m.name}`}>
+      <Avatar m={m} size={28} />
+      <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-accent text-white ring-2 ring-white">
+        <Icon name="check" size={10} stroke={4} />
+      </span>
+    </span>
+  )
+}
+
+// Las últimas veces que se ha hecho una tarea.
+function TaskHistory({ task }: { task: Task }) {
+  const { data, day } = useStore()
+  const [rows, setRows] = useState<TaskLog[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    let live = true
+    backend.history(task.id, 15).then((r) => live && setRows(r)).catch(() => live && setFailed(true))
+    return () => { live = false }
+  }, [task.id])
+  return (
+    <section className="flex flex-col rounded-2xl bg-white px-3.5 py-2">
+      <h3 className="m-0 py-1.5 text-sm font-extrabold">Historial</h3>
+      {failed ? <div className="pb-1.5 text-[13px] text-muted">No se ha podido cargar.</div>
+        : !rows ? <div className="pb-1.5 text-[13px] text-muted">Cargando…</div>
+          : !rows.length ? <div className="pb-1.5 text-[13px] text-muted">Todavía no la ha hecho nadie.</div>
+            : rows.map((l) => {
+              const m = data.members.find((x) => x.id === l.member_id)
+              return (
+                <div key={l.id} className="flex min-h-10 items-center gap-2.5 border-t border-chip">
+                  <span className="w-[92px] shrink-0 text-[13px] font-bold">{relDay(l.day, day)}</span>
+                  {m && <Avatar m={m} size={24} />}
+                  <span className="min-w-0 flex-1 text-sm font-extrabold">{m?.name ?? '—'}</span>
+                  <span className="text-[13px] text-muted tabular-nums">{l.minutes} min</span>
+                </div>
+              )
+            })}
+    </section>
   )
 }
 
