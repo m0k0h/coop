@@ -24,7 +24,8 @@ const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 function supabaseBackend(url: string, key: string): Backend {
-  const sb = createClient(url, key)
+  // Coop tiene su propio esquema, para poder compartir el proyecto de Supabase con otras apps.
+  const sb = createClient(url, key, { db: { schema: 'coop' } })
   const check = <R extends { error: { message: string } | null }>(r: R) => {
     if (r.error) throw new Error(r.error.message)
     return r
@@ -49,7 +50,7 @@ function supabaseBackend(url: string, key: string): Backend {
     verifyPin: async (p_member, p_pin) => !!check(await sb.rpc('verify_pin', { p_member, p_pin })).data,
     setPin: async (p_member, p_new, p_old) => !!check(await sb.rpc('set_pin', { p_member, p_new, p_old: p_old ?? null })).data,
     subscribe(onChange) {
-      const ch = sb.channel('coop').on('postgres_changes', { event: '*', schema: 'public' }, onChange).subscribe()
+      const ch = sb.channel('coop').on('postgres_changes', { event: '*', schema: 'coop' }, onChange).subscribe()
       return () => void sb.removeChannel(ch)
     },
   }

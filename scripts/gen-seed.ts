@@ -14,7 +14,7 @@ const data = seed()
 let sql = `-- Coop · datos de partida (generado con «npm run seed» desde src/lib/seed.ts)
 -- Ejecutar UNA vez, después de schema.sql. Si ya hay familia creada, no hace nada.
 do $$ begin
-if exists (select 1 from members) then
+if exists (select 1 from coop.members) then
   raise notice 'Ya hay datos: no se toca nada.';
   return;
 end if;
@@ -23,7 +23,7 @@ for (const t of TABLES) {
   const rows = data[t] as Record<string, unknown>[]
   if (!rows.length) continue
   const cols = Object.keys(rows[0])
-  sql += `\ninsert into ${t} (${cols.join(', ')}) values\n`
+  sql += `\ninsert into coop.${t} (${cols.join(', ')}) values\n`
   sql += rows.map((r) => `  (${cols.map((c) => lit(r[c])).join(', ')})`).join(',\n') + ';\n'
 }
 sql += 'end $$;\n'

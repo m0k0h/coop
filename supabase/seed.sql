@@ -1,25 +1,25 @@
 -- Coop · datos de partida (generado con «npm run seed» desde src/lib/seed.ts)
 -- Ejecutar UNA vez, después de schema.sql. Si ya hay familia creada, no hace nada.
 do $$ begin
-if exists (select 1 from members) then
+if exists (select 1 from coop.members) then
   raise notice 'Ya hay datos: no se toca nada.';
   return;
 end if;
 
-insert into members (id, name, role, view, color, accent, sort, has_pin) values
+insert into coop.members (id, name, role, view, color, accent, sort, has_pin) values
   ('00000000-0000-4000-8000-000000000003', 'Haru', 'kid', 'normal', '#BFD4FF', '#2563EB', 1, false),
   ('00000000-0000-4000-8000-000000000004', 'Lain', 'kid', 'simple', '#FFC2DC', '#FF6FB5', 2, false),
   ('00000000-0000-4000-8000-000000000002', 'Uni', 'adult', 'normal', '#FFE89A', '#FFD43B', 3, false),
   ('00000000-0000-4000-8000-000000000001', 'm0k0h', 'adult', 'normal', '#E3D4FF', '#7C3AED', 4, false);
 
-insert into zones (id, name, icon, sort) values
+insert into coop.zones (id, name, icon, sort) values
   ('00000000-0000-4000-8000-000000000005', 'Cocina', 'dish', 1),
   ('00000000-0000-4000-8000-000000000015', 'Ropa', 'shirt', 2),
   ('00000000-0000-4000-8000-000000000022', 'Baños', 'bath', 3),
   ('00000000-0000-4000-8000-000000000026', 'Habitaciones', 'bed', 4),
   ('00000000-0000-4000-8000-000000000033', 'Mascotas', 'paw', 5);
 
-insert into tasks (id, name, zone_id, minutes, icon, frequency, weekdays, active) values
+insert into coop.tasks (id, name, zone_id, minutes, icon, frequency, weekdays, active) values
   ('00000000-0000-4000-8000-000000000006', 'Poner la mesa', '00000000-0000-4000-8000-000000000005', 10, 'table', 'daily', '{1,2,3,4,5,6,7}', true),
   ('00000000-0000-4000-8000-000000000007', 'Recoger la mesa', '00000000-0000-4000-8000-000000000005', 10, 'table', 'daily', '{1,2,3,4,5,6,7}', true),
   ('00000000-0000-4000-8000-000000000008', 'Poner el lavavajillas', '00000000-0000-4000-8000-000000000005', 10, null, 'daily', '{1,2,3,4,5,6,7}', true),
@@ -48,7 +48,7 @@ insert into tasks (id, name, zone_id, minutes, icon, frequency, weekdays, active
   ('00000000-0000-4000-8000-000000000035', 'Cambiar el agua', '00000000-0000-4000-8000-000000000033', 5, null, 'daily', '{1,2,3,4,5,6,7}', true),
   ('00000000-0000-4000-8000-000000000036', 'Limpiar el arenero', '00000000-0000-4000-8000-000000000033', 10, null, 'weekly', '{1,2,3,4,5,6,7}', true);
 
-insert into task_members (task_id, member_id) values
+insert into coop.task_members (task_id, member_id) values
   ('00000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000003'),
   ('00000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000004'),
   ('00000000-0000-4000-8000-000000000006', '00000000-0000-4000-8000-000000000002'),
@@ -121,11 +121,11 @@ insert into task_members (task_id, member_id) values
   ('00000000-0000-4000-8000-000000000036', '00000000-0000-4000-8000-000000000002'),
   ('00000000-0000-4000-8000-000000000036', '00000000-0000-4000-8000-000000000001');
 
-insert into challenges (id, name, icon, sort) values
+insert into coop.challenges (id, name, icon, sort) values
   ('00000000-0000-4000-8000-000000000037', 'Leer 30 min', 'book', 1),
   ('00000000-0000-4000-8000-000000000038', 'Deberes', 'pencil', 2);
 
-insert into plan_items (id, member_id, weekday, challenge_id, task_id, count, label, sort, kind) values
+insert into coop.plan_items (id, member_id, weekday, challenge_id, task_id, count, label, sort, kind) values
   ('00000000-0000-4000-8000-000000000039', '00000000-0000-4000-8000-000000000003', 1, '00000000-0000-4000-8000-000000000037', null, 1, null, 0, 'challenge'),
   ('00000000-0000-4000-8000-000000000040', '00000000-0000-4000-8000-000000000003', 1, '00000000-0000-4000-8000-000000000038', null, 1, null, 1, 'challenge'),
   ('00000000-0000-4000-8000-000000000041', '00000000-0000-4000-8000-000000000003', 1, null, null, 1, null, 2, 'any_task'),
@@ -161,10 +161,10 @@ insert into plan_items (id, member_id, weekday, challenge_id, task_id, count, la
   ('00000000-0000-4000-8000-000000000071', '00000000-0000-4000-8000-000000000004', 7, null, '00000000-0000-4000-8000-000000000028', 1, null, 32, 'task'),
   ('00000000-0000-4000-8000-000000000072', '00000000-0000-4000-8000-000000000004', 7, null, '00000000-0000-4000-8000-000000000019', 1, null, 33, 'task');
 
-insert into rewards (member_id, label, minutes, extra, cap_minutes) values
+insert into coop.rewards (member_id, label, minutes, extra, cap_minutes) values
   ('00000000-0000-4000-8000-000000000003', 'de ocio', 60, true, 90),
   ('00000000-0000-4000-8000-000000000004', 'de dibujos', 30, false, 30);
 
-insert into settings (id, house_reward) values
+insert into coop.settings (id, house_reward) values
   (1, 'Peli en familia');
 end $$;

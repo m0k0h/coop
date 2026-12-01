@@ -1,8 +1,28 @@
 -- Coop · esquema de base de datos
 -- Pegar entero en Supabase > SQL Editor > Run. Se puede volver a ejecutar sin romper nada.
 -- Después, ejecutar supabase/seed.sql (solo la primera vez) para tener la familia y las tareas de partida.
+--
+-- Todo vive en el esquema «coop», aparte de «public»: así el proyecto de Supabase se puede
+-- compartir con otras apps sin que se mezclen las tablas. Dos cosas a mano tras ejecutarlo:
+--   1. Settings > API > Exposed schemas: añadir «coop».
+--   2. Dar paso a la cuenta de la familia (ver el final de este archivo).
 
 create extension if not exists pgcrypto with schema extensions;
+create schema if not exists coop;
+set search_path to coop, extensions;
+
+-- ───────────── Quién entra ─────────────
+-- Los usuarios son de todo el proyecto, así que no basta con tener sesión:
+-- solo entran en Coop las cuentas apuntadas aquí.
+create table if not exists allowed_users (
+  user_id uuid primary key
+);
+alter table allowed_users enable row level security;  -- sin políticas: cerrada
+
+create or replace function is_family()
+returns boolean language sql stable security definer set search_path = coop as $$
+  select exists (select 1 from allowed_users where user_id = auth.uid());
+$$;
 
 -- ───────────── Familia ─────────────
 create table if not exists members (
@@ -133,7 +153,10 @@ create table if not exists unlocks (
 );
 
 -- ───────────── Seguridad ─────────────
--- Solo entra quien ha iniciado sesión con la cuenta de la familia.
+-- Solo entra quien ha iniciado sesión con una cuenta de la familia.
+grant usage on schema coop to authenticated;
+grant select, insert, update, delete on all tables in schema coop to authenticated;
+revoke all on allowed_users, member_pins from authenticated, anon;
 do $$
 declare t text;
 begin
@@ -142,14 +165,14 @@ begin
   loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists family on %I', t);
-    execute format('create policy family on %I for all to authenticated using (true) with check (true)', t);
+    execute format('create policy family on %I for all to authenticated using (coop.is_family()) with check (coop.is_family())', t);
   end loop;
 end $$;
 alter table member_pins enable row level security;  -- sin políticas: cerrada
 
 create or replace function verify_pin(p_member uuid, p_pin text)
-returns boolean language sql security definer set search_path = public, extensions as $$
-  select exists (
+returns boolean language sql security definer set search_path = coop, extensions as $$
+  select is_family() and exists (
     select 1 from member_pins
     where member_id = p_member and pin_hash = crypt(p_pin, pin_hash)
   );
@@ -157,8 +180,11 @@ $$;
 
 -- Pone o cambia el PIN. Si ya había uno, hay que dar el anterior.
 create or replace function set_pin(p_member uuid, p_new text, p_old text default null)
-returns boolean language plpgsql security definer set search_path = public, extensions as $$
+returns boolean language plpgsql security definer set search_path = coop, extensions as $$
 begin
+  if not is_family() then
+    return false;
+  end if;
   if p_new !~ '^[0-9]{4}$' then
     return false;
   end if;
@@ -177,6 +203,8 @@ revoke execute on function verify_pin(uuid, text) from public, anon;
 revoke execute on function set_pin(uuid, text, text) from public, anon;
 grant execute on function verify_pin(uuid, text) to authenticated;
 grant execute on function set_pin(uuid, text, text) to authenticated;
+revoke execute on function is_family() from public, anon;
+grant execute on function is_family() to authenticated;
 
 -- ───────────── Tiempo real ─────────────
 -- Para que lo que hace uno aparezca al momento en los otros móviles.
@@ -187,8 +215,15 @@ begin
                            'plan_items', 'challenge_log', 'rewards', 'settings', 'unlocks']
   loop
     if not exists (select 1 from pg_publication_tables
-                   where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
-      execute format('alter publication supabase_realtime add table %I', t);
+                   where pubname = 'supabase_realtime' and schemaname = 'coop' and tablename = t) then
+      execute format('alter publication supabase_realtime add table coop.%I', t);
     end if;
   end loop;
 end $$;
+
+-- ───────────── Dar paso a la cuenta de la familia ─────────────
+-- Ejecutar una vez, cambiando el correo por el de la cuenta con la que se entra:
+--
+--   insert into coop.allowed_users
+--   select id from auth.users where email = 'tu-correo@ejemplo.com'
+--   on conflict do nothing;

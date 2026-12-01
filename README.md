@@ -16,10 +16,12 @@ Sin configurar nada arranca en **modo demo**: los datos se guardan solo en ese n
 
 ## Con Supabase
 
-1. Crear un proyecto en Supabase.
-2. En *SQL Editor*, ejecutar `supabase/schema.sql` y después `supabase/seed.sql`.
-3. En *Authentication > Users*, crear el usuario de la familia (correo y contraseña, «Auto Confirm User»)
-   y, en *Sign In / Providers*, desactivar «Allow new users to sign up».
+Coop vive en su propio esquema (`coop`), así que puede compartir proyecto de Supabase con otras apps.
+
+1. En *SQL Editor*, ejecutar `supabase/schema.sql` y después `supabase/seed.sql`.
+2. En *Settings > API > Exposed schemas*, añadir `coop`.
+3. Dar paso a la cuenta de la familia: el `insert into coop.allowed_users` que hay al final de `schema.sql`,
+   con el correo de la cuenta. Quien no esté en esa lista no ve nada de Coop, aunque tenga sesión en el proyecto.
 4. Copiar `.env.example` a `.env.local` con la URL y la clave `anon` del proyecto.
 
 Para publicar en GitHub Pages: guardar `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` como secretos
