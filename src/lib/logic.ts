@@ -23,15 +23,6 @@ export const doneOn = (data: Data, day: string, memberId?: string) =>
 export const minutesOn = (data: Data, day: string, memberId?: string) =>
   doneOn(data, day, memberId).reduce((s, l) => s + l.minutes, 0)
 
-// Las tareas de cada día: son las que cuentan para el reto de la casa.
-export const dailyDue = (data: Data, day: string) =>
-  data.tasks.filter((t) => t.frequency === 'daily' && isDue(t, day))
-
-export const houseDone = (data: Data, day: string) => {
-  const due = dailyDue(data, day)
-  return due.length > 0 && due.every((t) => logOf(data, t, day)?.status === 'done')
-}
-
 // Tareas sin dueño que este miembro puede hacer hoy.
 export const freeTasks = (data: Data, day: string, memberId: string) =>
   data.tasks.filter((t) => isDue(t, day) && canDo(data, t, memberId) && !logOf(data, t, day))

@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { addDays, dayMonth, longDate, mins, weekStart } from '../lib/dates.ts'
 import {
-  adults, canDo, dailyDue, freeTasks, houseDone, iconOf, isDue, kidDay, kids, logOf, minutesOn, usedSeconds,
+  adults, canDo, doneOn, freeTasks, iconOf, isDue, kidDay, kids, logOf, minutesOn, usedSeconds,
 } from '../lib/logic.ts'
 import type { Member, Task } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
@@ -75,8 +75,7 @@ export function Hoy() {
   if (!me) return null
   const mine = data.tasks.filter((t) => isDue(t, day) && logOf(data, t, day)?.status === 'claimed' && logOf(data, t, day)?.member_id === me.id)
   const free = freeTasks(data, day, me.id).filter((t) => t.frequency === 'daily')
-  const reward = data.settings[0]?.house_reward
-  const pending = dailyDue(data, day).filter((t) => logOf(data, t, day)?.status !== 'done').length
+  const doneToday = doneOn(data, day).length
   return (
     <Page tab="hoy">
       <header className="flex items-center justify-between gap-3">
@@ -89,16 +88,14 @@ export function Hoy() {
           <a href="#/" aria-label={`Cambiar de persona (ahora ${me.name})`} className="flex size-11 items-center justify-center"><Avatar m={me} size={44} /></a>
         </div>
       </header>
-      <section className="flex flex-col gap-2.5 rounded-[20px] bg-ink p-4 text-white">
-        <div className="flex items-baseline justify-between">
+      <section className="flex items-center justify-between gap-3 rounded-[20px] bg-ink p-4 text-white">
+        <div className="flex flex-col gap-0.5">
           <div className="font-display text-lg font-semibold">Cooperación de hoy</div>
-          <div className="text-[13px] font-extrabold">{mins(minutesOn(data, day))}</div>
+          <div className="text-[13px] leading-[18px]">
+            {doneToday === 0 ? 'Aún no se ha hecho nada' : `Entre todos, ${doneToday === 1 ? '1 tarea hecha' : `${doneToday} tareas hechas`}`}
+          </div>
         </div>
-        <div className="text-[13px] leading-[18px]">
-          {houseDone(data, day)
-            ? `¡Todo lo de hoy está hecho! Premio de la casa: ${reward}.`
-            : `Entre todos. Si hoy se hace todo: ${reward}. ${pending === 1 ? 'Queda 1 tarea' : `Quedan ${pending} tareas`}.`}
-        </div>
+        <div className="shrink-0 font-display text-[28px] leading-8 font-semibold">{mins(minutesOn(data, day))}</div>
       </section>
       <section className="flex flex-col gap-2">
         <h2 className={h2}>La familia</h2>
