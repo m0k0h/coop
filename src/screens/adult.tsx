@@ -1,7 +1,7 @@
 // Día a día de los adultos: ¿quién eres?, Hoy, Tareas, Ocio y Semana.
 import { useEffect, useState } from 'react'
 import { backend } from '../lib/backend.ts'
-import { addDays, dayMonth, longDate, mins, relDay, shortWeekday, weekStart } from '../lib/dates.ts'
+import { addDays, dayMonth, longDate, mins, relDay, weekStart } from '../lib/dates.ts'
 import {
   adults, byOrder, canDo, doneOn, freeTasks, groupByZone, iconOf, isDue, kidDay, kids, logOf, minutesOn,
 } from '../lib/logic.ts'
@@ -240,7 +240,8 @@ export function Tareas() {
                         <span className="text-[13px] text-muted tabular-nums">{t.minutes} min</span>
                         <span className="flex w-[88px] shrink-0 whitespace-nowrap items-center justify-end gap-1.5 text-xs font-extrabold">
                           {m && l.status === 'done' && l.day === day ? <DoneToday m={m} />
-                            : m && l.status === 'done' ? <span className="flex items-center gap-1 text-muted" title={`Hecha por ${m.name}`}>Hecha {shortWeekday(l.day)}<Avatar m={m} size={18} /></span>
+                            // Hecha otro día de su semana o mes: no se marca aquí, está en su historial.
+                            : m && l.status === 'done' ? null
                               : m ? <><Avatar m={m} size={20} />En ello</>
                                 : isDue(t, day) ? <span className="rounded-[9px] bg-chip px-2.5 py-0.5 text-accent-dark">Libre</span>
                                   : <span className="text-muted">Hoy no</span>}

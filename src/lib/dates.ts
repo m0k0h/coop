@@ -31,8 +31,6 @@ export const dayMonth = (s: string) =>
 export const relDay = (s: string, ref: string) =>
   s === ref ? 'Hoy' : s === addDays(ref, -1) ? 'Ayer'
     : parseDay(s).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' }).replace(/\./g, '')
-// «lun», «mar»…
-export const shortWeekday = (s: string) => WEEKDAYS_SHORT[weekday(s) - 1].toLowerCase()
 
 // 100 → «1 h 40 min», 35 → «35 min»
 export const mins = (m: number) => {
