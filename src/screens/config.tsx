@@ -5,6 +5,8 @@ import { WEEKDAYS, WEEKDAYS_LETTER, WEEKDAYS_SHORT, weekday } from '../lib/dates
 import { canDo, kids } from '../lib/logic.ts'
 import type { Frequency, PlanItem } from '../lib/types.ts'
 import { newId, useStore } from '../store.tsx'
+import type { Problem } from '../lib/types.ts'
+import { problem, ProblemText } from '../ui.tsx'
 import { Avatar, BackHeader, btnGhost, btnPrimary, card, Chip, h2, Icon, nav, Page, Sheet, Stepper } from '../ui.tsx'
 
 const input = 'h-12 w-full rounded-[14px] border-2 border-line bg-white px-3.5 text-base font-bold outline-none focus:border-ink'
@@ -52,11 +54,15 @@ export function Config() {
 function ChangePin({ memberId, onClose }: { memberId: string; onClose(): void }) {
   const [old, setOld] = useState('')
   const [next, setNext] = useState('')
-  const [msg, setMsg] = useState<string | null>(null)
+  const [msg, setMsg] = useState<Problem | null>(null)
   const save = async () => {
-    if (!/^\d{4}$/.test(next)) return setMsg('El PIN nuevo tiene que tener 4 cifras.')
-    if (await backend.setPin(memberId, next, old).catch(() => false)) onClose()
-    else setMsg('El PIN actual no es ese.')
+    if (!/^\d{4}$/.test(next)) return setMsg(problem('El PIN nuevo tiene que tener 4 cifras.'))
+    try {
+      if (await backend.setPin(memberId, next, old)) onClose()
+      else setMsg(problem('El PIN actual no es ese.'))
+    } catch (e) {
+      setMsg(problem('No se ha podido cambiar el PIN.', e))
+    }
   }
   return (
     <Sheet title="Cambiar mi PIN" onClose={onClose}>
@@ -66,7 +72,7 @@ function ChangePin({ memberId, onClose }: { memberId: string; onClose(): void })
       <label className="flex flex-col gap-1.5 text-sm font-extrabold">PIN nuevo
         <input className={input} type="password" inputMode="numeric" maxLength={4} autoComplete="off" value={next} onChange={(e) => setNext(e.target.value)} />
       </label>
-      {msg && <div role="alert" className="text-sm font-bold text-accent-dark">{msg}</div>}
+      {msg && <div role="alert" className="text-sm font-bold text-accent-dark"><ProblemText p={msg} /></div>}
       <button type="button" className={btnPrimary} onClick={save}>Guardar</button>
     </Sheet>
   )

@@ -1,7 +1,7 @@
 // Piezas comunes: iconos, avatar, barra de pestañas, hoja inferior y teclado de PIN.
 import { useEffect, useState, type ReactNode } from 'react'
 import { backend } from './lib/backend.ts'
-import type { Member } from './lib/types.ts'
+import type { Member, Problem } from './lib/types.ts'
 
 // ───────────── Navegación (por hash, para que funcione en GitHub Pages) ─────────────
 const path = () => window.location.hash.slice(1) || '/'
@@ -110,6 +110,20 @@ export function Avatar({ m, size = 48, strong }: { m: Member; size?: number; str
   )
 }
 
+// ───────────── Avisos ─────────────
+export const problem = (text: string, e?: unknown): Problem =>
+  ({ text, detail: e instanceof Error ? e.message : typeof e === 'string' ? e : undefined })
+
+// El aviso en una línea y, debajo y en cursiva, el mensaje técnico.
+export function ProblemText({ p }: { p: Problem }) {
+  return (
+    <>
+      {p.text}
+      {p.detail && <span className="mt-0.5 block text-[0.9em] font-semibold italic opacity-85">{p.detail}</span>}
+    </>
+  )
+}
+
 // ───────────── Estructura ─────────────
 export function Page({ children, tab, className, demoNote }: { children: ReactNode; tab?: string; className?: string; demoNote?: boolean }) {
   return (
@@ -210,7 +224,7 @@ export function PinSheet({ member, reason, onOk, onClose }: {
   const creating = !member.has_pin
   const [pin, setPin] = useState('')
   const [first, setFirst] = useState<string | null>(null)  // al crear: primer intento, para repetirlo
-  const [msg, setMsg] = useState<string | null>(null)
+  const [msg, setMsg] = useState<Problem | null>(null)
   const [busy, setBusy] = useState(false)
 
   const submit = async (value: string) => {
@@ -218,17 +232,17 @@ export function PinSheet({ member, reason, onOk, onClose }: {
     try {
       if (!creating) {
         if (await backend.verifyPin(member.id, value)) return onOk()
-        setMsg('Ese PIN no es')
+        setMsg(problem('Ese PIN no es'))
       } else if (first === null) {
         setFirst(value)
       } else if (first !== value) {
         setFirst(null)
-        setMsg('No coinciden. Empieza otra vez')
+        setMsg(problem('No coinciden. Empieza otra vez'))
       } else if (await backend.setPin(member.id, value)) {
         return onOk()
-      } else setMsg('No se ha podido guardar el PIN')
+      } else setMsg(problem('No se ha podido guardar el PIN'))
     } catch (e) {
-      setMsg((e as Error).message)
+      setMsg(problem('No se ha podido comprobar el PIN', e))
     } finally {
       setBusy(false)
     }
@@ -247,7 +261,7 @@ export function PinSheet({ member, reason, onOk, onClose }: {
     <Sheet title={member.name} onClose={onClose}>
       <div className="flex flex-col items-center gap-4 pb-2">
         <Avatar m={member} size={64} />
-        <div className="text-center text-[15px] font-extrabold" aria-live="polite">{msg ?? prompt}</div>
+        <div className="text-center text-[15px] font-extrabold" aria-live="polite">{msg ? <ProblemText p={msg} /> : prompt}</div>
         <div className="flex gap-3" role="img" aria-label={`${pin.length} de 4 cifras`}>
           {[0, 1, 2, 3].map((i) => (
             <span key={i} className={`size-4 rounded-full ${i < pin.length ? 'bg-accent' : 'bg-line'}`} />
