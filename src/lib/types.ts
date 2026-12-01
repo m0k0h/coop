@@ -1,3 +1,6 @@
+// Un aviso para la persona: lo que ha pasado, en cristiano, y aparte el detalle técnico si lo hay.
+export type Problem = { text: string; detail?: string }
+
 export type Member = {
   id: string
   name: string

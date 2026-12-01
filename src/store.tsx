@@ -2,7 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { backend } from './lib/backend.ts'
 import { addDays, monthStart, today, weekStart } from './lib/dates.ts'
 import { logOf, periodStart, usedSeconds } from './lib/logic.ts'
-import type { Data, Member, Row, Table, Task, Unlock } from './lib/types.ts'
+import type { Data, Member, Problem, Row, Table, Task, Unlock } from './lib/types.ts'
+import { problem, ProblemText } from './ui.tsx'
 
 type Match = Record<string, string | number>
 type Store = {
@@ -10,7 +11,7 @@ type Store = {
   day: string
   me: Member | null
   setMe(id: string | null): void
-  error: string | null
+  error: Problem | null
   // Cambios genéricos: se ven al momento y se guardan por detrás.
   ins<T extends Table>(table: T, row: Row<T>): void
   upd<T extends Table>(table: T, match: Match, patch: Partial<Row<T>>): void
@@ -40,7 +41,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState<Data | null>(null)
   const [day, setDay] = useState(today())
   const [meId, setMeId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<Problem | null>(null)
   const dataRef = useRef<Data | null>(null)
   dataRef.current = data
 
@@ -52,7 +53,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       setData(await backend.load(since))
       setError(null)
     } catch (e) {
-      setError(`No se han podido cargar los datos: ${(e as Error).message}`)
+      setError(problem('No se han podido cargar los datos.', e))
     }
   }, [])
 
@@ -78,7 +79,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const run = (local: (d: Data) => Data, remote: () => Promise<void>) => {
       setData((d) => d && local(d))
       remote().catch((e: Error) => {
-        setError(`No se ha podido guardar: ${e.message}`)
+        setError(problem('No se ha podido guardar el último cambio.', e))
         reload()
       })
     }
@@ -136,7 +137,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   if (!store) {
     return (
       <div className="flex min-h-dvh items-center justify-center p-8 text-center text-muted">
-        {error ?? 'Cargando…'}
+        {error ? <ProblemText p={error} /> : 'Cargando…'}
       </div>
     )
   }
