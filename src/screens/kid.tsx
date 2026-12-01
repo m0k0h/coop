@@ -1,10 +1,10 @@
-// Pantallas de los peques: sus retos, pedir el premio, candado abierto y contador de ocio.
+// Pantallas de los peques: sus retos, pedir el premio y candado abierto.
 // «big» es la versión de Lain: mayúsculas, pocas palabras, iconos y botones enormes.
-import { useEffect, useRef, useState } from 'react'
-import { adults, freeTasks, iconOf, kidDay, logOf, usedSeconds, type Reto } from '../lib/logic.ts'
+import { useEffect, useState } from 'react'
+import { adults, freeTasks, iconOf, kidDay, logOf, type Reto } from '../lib/logic.ts'
 import type { Member } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
-import { Avatar, Icon, nav, Page, PinSheet, Sheet, Star } from '../ui.tsx'
+import { Avatar, Icon, Page, PinSheet, Sheet, Star } from '../ui.tsx'
 
 const say = (text: string) => {
   if (!('speechSynthesis' in window)) return
@@ -45,11 +45,9 @@ export function Kid() {
 
   // ── Candado abierto ──
   if (d.unlock?.status === 'approved') {
-    const left = Math.max(0, Math.ceil(d.granted - usedSeconds(d.unlock) / 60))
     const okBy = data.members.find((m) => m.id === d.unlock!.approved_by)?.name
     const extras = reward?.extra && d.granted < reward.cap_minutes ? freeTasks(data, day, me.id) : []
     const mine = data.tasks.filter((t) => logOf(data, t, day)?.status === 'claimed' && logOf(data, t, day)?.member_id === me.id)
-    const start = () => { if (!d.unlock!.running_since) store.startTimer(d.unlock!); nav('/peque/tiempo') }
     if (big) {
       return (
         <div className={`flex flex-1 flex-col items-center gap-4 bg-accent px-5 pt-12 pb-7 text-white ${wrap}`}>
@@ -61,12 +59,8 @@ export function Kid() {
           <h1 className="m-0 text-center text-[40px] leading-[46px] font-semibold">¡Candado abierto!</h1>
           <div className="flex items-center gap-4 self-stretch rounded-3xl bg-white p-4 text-ink">
             <div className="flex size-20 shrink-0 items-center justify-center rounded-[22px] bg-soft"><Icon name="tv" size={46} /></div>
-            <div className="min-w-0 flex-1 text-[26px] leading-8">{left} min {reward?.label}</div>
+            <div className="min-w-0 flex-1 text-[26px] leading-8">{d.granted} min {reward?.label}</div>
           </div>
-          <button type="button" onClick={start} disabled={left <= 0}
-            className="mt-auto flex h-24 items-center justify-center gap-3.5 self-stretch rounded-[28px] bg-ink text-4xl font-semibold tracking-[1px] text-white uppercase disabled:opacity-50">
-            <Icon name="play" size={34} />{left > 0 ? (d.unlock.used_seconds ? 'Seguir' : 'Empezar') : 'Se acabó'}
-          </button>
         </div>
       )
     }
@@ -79,8 +73,8 @@ export function Kid() {
         <section className="flex items-center gap-4 rounded-[20px] bg-accent p-4 text-white">
           <div className="flex size-16 shrink-0 items-center justify-center rounded-full bg-white text-accent"><Icon name="unlock" size={36} label="Candado abierto" /></div>
           <div className="flex flex-col">
-            <div className="text-sm font-bold">{me.name}, hoy {left === d.granted ? 'tienes' : 'te quedan'}</div>
-            <div className="font-display text-4xl leading-10 font-semibold">{left} min</div>
+            <div className="text-sm font-bold">{me.name}, hoy tienes</div>
+            <div className="font-display text-4xl leading-10 font-semibold">{d.granted} min</div>
             <div className="text-[13px] font-bold">Con el OK de {okBy}</div>
           </div>
         </section>
@@ -119,11 +113,6 @@ export function Kid() {
             })}
           </section>
         )}
-        <button type="button" onClick={start} disabled={left <= 0}
-          className="sticky bottom-4 mt-auto flex min-h-14 items-center justify-center gap-2.5 rounded-2xl bg-ink text-lg font-extrabold text-white disabled:opacity-50">
-          <Icon name="play" size={20} />{left <= 0 ? 'Se acabó el ocio de hoy' : d.unlock.used_seconds ? 'Seguir jugando' : 'Empezar a jugar'}
-        </button>
-        <div className="text-center text-[13px] font-bold text-muted">El contador avisa cuando queden 5 min.</div>
       </Page>
     )
   }
@@ -239,78 +228,6 @@ export function Kid() {
           </div>
         </Sheet>
       )}
-    </div>
-  )
-}
-
-// Pitido corto, sin archivos de sonido.
-function beep(times: number) {
-  try {
-    const ctx = new AudioContext()
-    for (let i = 0; i < times; i++) {
-      const o = ctx.createOscillator(), g = ctx.createGain()
-      o.frequency.value = 880
-      o.connect(g).connect(ctx.destination)
-      g.gain.setValueAtTime(0.25, ctx.currentTime + i * 0.45)
-      g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.45 + 0.35)
-      o.start(ctx.currentTime + i * 0.45)
-      o.stop(ctx.currentTime + i * 0.45 + 0.36)
-    }
-  } catch { /* sin sonido */ }
-}
-
-// ───────────── Su tiempo de ocio ─────────────
-export function KidTimer() {
-  const store = useStore()
-  const me = store.me!
-  const big = me.view === 'simple'
-  const d = kidDay(store.data, me, store.day)
-  const u = d.unlock?.status === 'approved' ? d.unlock : null
-  const [, setTick] = useState(0)
-  const last = useRef<number | null>(null)
-
-  useEffect(() => {
-    const iv = setInterval(() => setTick((t) => t + 1), 1000)
-    return () => clearInterval(iv)
-  }, [])
-  useEffect(() => { if (!u) nav('/peque') }, [u])
-
-  const total = d.granted * 60
-  const left = u ? Math.max(0, total - usedSeconds(u)) : 0
-  const running = !!u?.running_since
-  useEffect(() => {
-    if (!u || !running) { last.current = left; return }
-    if (last.current !== null && last.current > 300 && left <= 300 && left > 0) beep(2)
-    if (left <= 0) { beep(4); store.stopTimer(u, d.granted) }
-    last.current = left
-  })
-  if (!u) return null
-
-  const R = 130, C = 2 * Math.PI * R
-  return (
-    <div className={`flex flex-1 flex-col items-center gap-7 px-5 pt-12 pb-7 ${big ? 'font-display tracking-[1px] uppercase' : ''}`}>
-      <h1 className="m-0 text-center font-display text-4xl leading-[42px] font-semibold">{left > 0 ? 'Tu tiempo' : 'Se acabó'}</h1>
-      <div className="relative size-[300px] max-w-full">
-        <svg viewBox="0 0 300 300" aria-hidden="true" className="absolute inset-0 -rotate-90">
-          <circle cx="150" cy="150" r={R} fill="#FFFFFF" stroke="#FDE7EC" strokeWidth="26" />
-          {left > 0 && <circle cx="150" cy="150" r={R} fill="none" stroke="#D42A50" strokeWidth="26" strokeLinecap="round" strokeDasharray={`${(left / total) * C} ${C}`} />}
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center font-display font-semibold" role="timer"
-          aria-label={`Quedan ${Math.ceil(left / 60)} minutos`}>
-          <div className="text-[112px] leading-[108px] tabular-nums">{Math.ceil(left / 60)}</div>
-          <div className="text-3xl leading-[34px] uppercase">min</div>
-        </div>
-      </div>
-      {left > 0 ? (
-        <button type="button" onClick={() => (running ? store.stopTimer(u, d.granted) : store.startTimer(u))}
-          className="mt-auto flex h-[88px] items-center justify-center gap-3.5 self-stretch rounded-[28px] border-[3px] border-ink bg-white font-display text-[32px] font-semibold tracking-[1px] uppercase">
-          <Icon name={running ? 'pause' : 'play'} size={30} stroke={3.5} />{running ? 'Parar' : 'Seguir'}
-        </button>
-      ) : <div className="mt-auto" />}
-      <a href="#/peque" className="flex min-h-11 items-center font-sans text-sm font-extrabold tracking-normal text-ink normal-case underline">Volver</a>
-      <div className="text-center font-sans text-[13px] leading-[18px] font-bold tracking-normal text-muted normal-case">
-        Para adultos: Parar guarda los minutos que quedan para luego. A falta de 5 min suena un aviso.
-      </div>
     </div>
   )
 }

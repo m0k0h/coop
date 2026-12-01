@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { backend } from './lib/backend.ts'
 import { addDays, monthStart, today, weekStart } from './lib/dates.ts'
-import { logOf, periodStart, usedSeconds } from './lib/logic.ts'
+import { logOf, periodStart } from './lib/logic.ts'
 import type { Data, Member, Problem, Row, Table, Task, Unlock } from './lib/types.ts'
 import { problem, ProblemText } from './ui.tsx'
 
@@ -25,8 +25,6 @@ type Store = {
   requestUnlock(memberId: string): void
   approveUnlock(memberId: string, adultId: string): void
   denyUnlock(u: Unlock): void
-  startTimer(u: Unlock): void
-  stopTimer(u: Unlock, grantedMinutes: number): void
   reload(): Promise<void>
 }
 
@@ -128,9 +126,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         else ins('unlocks', { id: newId(), member_id, day, used_seconds: 0, running_since: null, ...patch })
       },
       denyUnlock: (u) => upd('unlocks', { id: u.id }, { status: 'denied' }),
-      startTimer: (u) => upd('unlocks', { id: u.id }, { running_since: new Date().toISOString() }),
-      stopTimer: (u, granted) =>
-        upd('unlocks', { id: u.id }, { used_seconds: Math.min(granted * 60, usedSeconds(u)), running_since: null }),
     }
   }, [data, day, meId, error, reload])
 

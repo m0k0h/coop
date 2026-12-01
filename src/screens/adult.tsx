@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { addDays, dayMonth, longDate, mins, weekStart } from '../lib/dates.ts'
 import {
-  adults, canDo, doneOn, freeTasks, iconOf, isDue, kidDay, kids, logOf, minutesOn, usedSeconds,
+  adults, canDo, doneOn, freeTasks, iconOf, isDue, kidDay, kids, logOf, minutesOn,
 } from '../lib/logic.ts'
 import type { Member, Task } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
@@ -287,14 +287,13 @@ export function Ocio() {
         <section className="flex flex-col gap-2">
           <h2 className={h2}>Desbloqueados hoy</h2>
           {open.map(({ k, d, r }) => {
-            const left = Math.max(0, d.granted - usedSeconds(d.unlock!) / 60)
             return (
               <div key={k.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
                 <Avatar m={k} size={40} />
                 <div className="min-w-0 flex-1">
                   <div className="text-[15px] leading-5 font-extrabold">{k.name} · {d.granted} min {r?.label}</div>
                   <div className="text-[13px] leading-[18px] text-muted">
-                    {d.retos.length} retos hechos · OK de {data.members.find((m) => m.id === d.unlock!.approved_by)?.name} · {left > 0 ? `le quedan ${mins(Math.ceil(left))}` : 'gastado'}
+                    {d.retos.length} retos hechos · OK de {data.members.find((m) => m.id === d.unlock!.approved_by)?.name}
                   </div>
                 </div>
                 <Icon name="unlock" stroke={2.5} className="text-accent" label="Desbloqueado" />
@@ -358,19 +357,21 @@ export function Semana() {
         ))}
       </section>
       <section className={`${card} flex flex-col gap-3.5 p-4`}>
-        <h2 className={h2}>Ocio usado</h2>
+        <h2 className={h2}>Ocio ganado</h2>
         {kids(data).map((k) => {
           const us = data.unlocks.filter((u) => u.member_id === k.id && u.status === 'approved' && days.includes(u.day))
           const earned = us.reduce((s, u) => s + kidDay(data, k, u.day).granted, 0)
-          const used = us.reduce((s, u) => s + usedSeconds(u) / 60, 0)
+          const daysSoFar = days.filter((d) => d <= day).length
           return (
             <div key={k.id} className="flex flex-col gap-1.5">
               <div className="flex justify-between text-sm font-extrabold">
                 <span>{k.name}</span>
-                <span className="text-[13px] font-bold text-muted">{earned ? `${mins(used)} de ${mins(earned)} ganadas` : 'Aún nada esta semana'}</span>
+                <span className="text-[13px] font-bold text-muted">
+                  {us.length ? `${mins(earned)} · ${us.length} de ${daysSoFar} días` : 'Aún nada esta semana'}
+                </span>
               </div>
               <div className="h-3 rounded-full bg-chip">
-                <div className="h-3 rounded-full bg-accent" style={{ width: `${earned ? Math.min(100, (used / earned) * 100) : 0}%` }} />
+                <div className="h-3 rounded-full bg-accent" style={{ width: `${(us.length / daysSoFar) * 100}%` }} />
               </div>
             </div>
           )

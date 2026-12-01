@@ -2,7 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { backend } from './lib/backend.ts'
 import { Config, Plan, Rewards, TaskEdit, Times } from './screens/config.tsx'
 import { Hoy, Ocio, Semana, Tareas, Who } from './screens/adult.tsx'
-import { Kid, KidTimer } from './screens/kid.tsx'
+import { Kid } from './screens/kid.tsx'
 import { StoreProvider, useStore } from './store.tsx'
 import type { Problem } from './lib/types.ts'
 import { btnPrimary, Logo, nav, problem, ProblemText, useRoute } from './ui.tsx'
@@ -22,7 +22,7 @@ function Routes() {
   useEffect(() => { if (!me && route !== '/') nav('/') }, [me, route])
 
   let screen = <Who />
-  if (me?.role === 'kid') screen = route === '/peque/tiempo' ? <KidTimer /> : route === '/' ? <Who /> : <Kid />
+  if (me?.role === 'kid') screen = route === '/' ? <Who /> : <Kid />
   else if (me) {
     const [, a, b] = route.split('/')
     if (a === 'hoy') screen = <Hoy />
