@@ -6,6 +6,7 @@ import {
 } from '../lib/logic.ts'
 import type { Member, Task } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
+import { SortableList } from './sortable.tsx'
 import { Avatar, btnGhost, btnPrimary, card, Chip, h2, h3, Icon, inkOn, Logo, nav, Page, PinSheet, Sheet } from '../ui.tsx'
 
 const soft = (c: string) => `color-mix(in srgb, ${c} 45%, white)`
@@ -156,7 +157,6 @@ const FILTERS = [['daily', 'Hoy'], ['weekly', 'Semana'], ['monthly', 'Mes'], ['a
 
 export function Tareas() {
   const { data, day, me, doneTask, claimTask, freeTask, upd } = useStore()
-  const [ordering, setOrdering] = useState(false)
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('daily')
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<string[]>([])
@@ -170,40 +170,13 @@ export function Tareas() {
   const selLog = sel && logOf(data, sel, day)
   const who = (id: string) => data.members.find((m) => m.id === id)
   const act = (fn: () => void) => { fn(); setSel(null) }
-  // Sube o baja una tarea dentro de su zona y renumera la zona entera.
-  const move = (list: Task[], i: number, dir: -1 | 1) => {
-    const next = list.slice()
-    ;[next[i], next[i + dir]] = [next[i + dir], next[i]]
-    next.forEach((t, j) => { if (t.sort !== j + 1) upd('tasks', { id: t.id }, { sort: j + 1 }) })
-  }
-
-  if (ordering) {
-    return (
-      <Page tab="tareas">
-        <header className="flex items-start justify-between gap-3">
-          <div className="flex flex-col">
-            <h1 className="m-0 font-display text-[28px] leading-[34px] font-semibold">Ordenar tareas</h1>
-            <div className="text-sm font-bold text-muted">Así salen en todas las listas</div>
-          </div>
-          <button type="button" onClick={() => setOrdering(false)} className="min-h-11 rounded-xl bg-ink px-4 text-sm font-extrabold text-white">Listo</button>
-        </header>
-        {groupByZone(data, active).map(({ zone, tasks }) => (
-          <section key={zone.id} className={`${card} flex flex-col px-3.5 pt-1 pb-2`}>
-            <h2 className={`${h2} flex min-h-11 items-center`}>{zone.name}</h2>
-            {tasks.map((t, i) => (
-              <div key={t.id} className="flex min-h-12 items-center gap-2 border-t border-chip">
-                <span className="w-5 text-right text-[13px] font-bold text-muted tabular-nums">{i + 1}</span>
-                <span className="min-w-0 flex-1 text-sm font-extrabold">{t.name}</span>
-                <button type="button" aria-label={`Subir ${t.name}`} disabled={i === 0} onClick={() => move(tasks, i, -1)}
-                  className="flex size-11 items-center justify-center rounded-xl bg-chip disabled:opacity-30"><Icon name="next" stroke={2.5} className="-rotate-90" /></button>
-                <button type="button" aria-label={`Bajar ${t.name}`} disabled={i === tasks.length - 1} onClick={() => move(tasks, i, 1)}
-                  className="flex size-11 items-center justify-center rounded-xl bg-chip disabled:opacity-30"><Icon name="next" stroke={2.5} className="rotate-90" /></button>
-              </div>
-            ))}
-          </section>
-        ))}
-      </Page>
-    )
+  // Al soltar una tarea arrastrada: se recoloca junto a la tarea sobre la que cae y se renumera
+  // la zona entera. Con filtro o búsqueda puede haber tareas ocultas entre medias; no se mueven.
+  const reorder = (visible: Task[], from: number, to: number) => {
+    const moved = visible[from], target = visible[to]
+    const rest = active.filter((t) => t.zone_id === moved.zone_id && t.id !== moved.id).sort(byOrder)
+    rest.splice(rest.findIndex((t) => t.id === target.id) + (to > from ? 1 : 0), 0, moved)
+    rest.forEach((t, j) => { if (t.sort !== j + 1) upd('tasks', { id: t.id }, { sort: j + 1 }) })
   }
 
   return (
@@ -213,14 +186,11 @@ export function Tareas() {
           <h1 className="m-0 font-display text-[28px] leading-[34px] font-semibold">Tareas</h1>
           <div className="text-sm font-bold text-muted">{active.length} en casa · {inFilter('daily').length} tocan hoy</div>
         </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          {waiting > 0 && (
-            <a href="#/ocio" className="flex min-h-11 items-center rounded-xl bg-soft px-3 text-[13px] font-extrabold text-accent-dark">
-              {waiting === 1 ? '1 premio pendiente' : `${waiting} premios pendientes`}
-            </a>
-          )}
-          <button type="button" onClick={() => setOrdering(true)} className="min-h-11 rounded-xl bg-white px-3.5 text-sm font-extrabold">Ordenar</button>
-        </div>
+        {waiting > 0 && (
+          <a href="#/ocio" className="flex min-h-11 items-center rounded-xl bg-soft px-3 text-[13px] font-extrabold text-accent-dark">
+            {waiting === 1 ? '1 premio pendiente' : `${waiting} premios pendientes`}
+          </a>
+        )}
       </header>
       <input type="search" placeholder="Buscar tarea" aria-label="Buscar tarea" value={q} onChange={(e) => setQ(e.target.value)}
         className="h-11 rounded-[14px] border-2 border-transparent bg-white px-3.5 text-[15px] font-bold outline-none placeholder:text-muted focus:border-ink" />
@@ -241,25 +211,36 @@ export function Tareas() {
                 {done} de {list.length} hechas<Icon name="next" size={16} stroke={2.5} className={open ? 'rotate-90' : ''} />
               </span>
             </button>
-            {open && list.map((t) => {
-              const l = isDue(t, day) ? logOf(data, t, day) : undefined
-              const m = l && who(l.member_id)
-              return (
-                <button key={t.id} type="button" onClick={() => setSel(t)} className="flex min-h-11 items-center gap-2.5 border-t border-chip text-left">
-                  <span className="min-w-0 flex-1 text-sm font-extrabold">{t.name}</span>
-                  <span className="text-[13px] text-muted tabular-nums">{t.minutes} min</span>
-                  <span className="flex w-[76px] items-center justify-end gap-1.5 text-xs font-extrabold">
-                    {m ? <><Avatar m={m} size={20} />{l.status === 'done' ? 'Hecha' : 'En ello'}</>
-                      : isDue(t, day) ? <span className="rounded-[9px] bg-chip px-2.5 py-0.5 text-accent-dark">Libre</span>
-                        : <span className="text-muted">Hoy no</span>}
-                  </span>
-                </button>
-              )
-            })}
+            {open && (
+              <SortableList items={list} onMove={(from, to) => reorder(list, from, to)}>
+                {(t, handle) => {
+                  const l = isDue(t, day) ? logOf(data, t, day) : undefined
+                  const m = l && who(l.member_id)
+                  return (
+                    <div className="flex min-h-11 items-center border-t border-chip">
+                      <button type="button" aria-label={`Mover ${t.name}`} {...handle}
+                        className="-ml-2 flex h-11 w-8 shrink-0 cursor-grab touch-none items-center justify-center text-muted active:cursor-grabbing">
+                        <Icon name="grip" size={18} />
+                      </button>
+                      <button type="button" onClick={() => setSel(t)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
+                        <span className="min-w-0 flex-1 text-sm font-extrabold">{t.name}</span>
+                        <span className="text-[13px] text-muted tabular-nums">{t.minutes} min</span>
+                        <span className="flex w-[76px] items-center justify-end gap-1.5 text-xs font-extrabold">
+                          {m ? <><Avatar m={m} size={20} />{l.status === 'done' ? 'Hecha' : 'En ello'}</>
+                            : isDue(t, day) ? <span className="rounded-[9px] bg-chip px-2.5 py-0.5 text-accent-dark">Libre</span>
+                              : <span className="text-muted">Hoy no</span>}
+                        </span>
+                      </button>
+                    </div>
+                  )
+                }}
+              </SortableList>
+            )}
           </section>
         )
       })}
       {!shown.length && <div className="py-6 text-center text-sm text-muted">No hay tareas aquí.</div>}
+      {shown.length > 1 && <div className="text-center text-[13px] text-muted">Arrastra desde ⋮⋮ para cambiar el orden dentro de cada zona.</div>}
       <a href="#/tarea/nueva" className={btnGhost}><Icon name="plus" size={18} stroke={2.5} />Añadir tarea</a>
 
       {sel && (
