@@ -20,8 +20,10 @@ export interface Backend {
   subscribe(onChange: () => void): () => void
 }
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+// Sin espacios ni comillas que se cuelen al pegar los valores en los secretos.
+const env = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/^["']|["']$/g, '') : '') || undefined
+const url = env(import.meta.env.VITE_SUPABASE_URL)
+const key = env(import.meta.env.VITE_SUPABASE_ANON_KEY)
 
 function supabaseBackend(url: string, key: string): Backend {
   // Coop tiene su propio esquema, para poder compartir el proyecto de Supabase con otras apps.
@@ -33,7 +35,13 @@ function supabaseBackend(url: string, key: string): Backend {
   return {
     demo: false,
     hasSession: async () => !!(await sb.auth.getSession()).data.session,
-    signIn: async (email, password) => (await sb.auth.signInWithPassword({ email, password })).error?.message ?? null,
+    async signIn(email, password) {
+      try {
+        return (await sb.auth.signInWithPassword({ email, password })).error?.message ?? null
+      } catch (e) {
+        return (e as Error).message
+      }
+    },
     signOut: async () => void (await sb.auth.signOut()),
     async load(since) {
       const out = {} as Record<Table, unknown[]>

@@ -50,7 +50,8 @@ function Login({ onOk }: { onOk(): void }) {
     setBusy(true)
     const err = await backend.signIn(email.trim(), password)
     setBusy(false)
-    if (err) setMsg('No hemos podido entrar. Revisa el correo y la contraseña.')
+    // Solo es culpa del correo o la contraseña si Supabase lo dice; lo demás se enseña tal cual.
+    if (err) setMsg(/invalid login credentials/i.test(err) ? 'No hemos podido entrar. Revisa el correo y la contraseña.' : `No hemos podido entrar: ${err}`)
     else onOk()
   }
   const input = 'h-12 rounded-[14px] border-2 border-line bg-white px-3.5 text-base font-bold outline-none focus:border-ink'
