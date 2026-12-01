@@ -1,0 +1,103 @@
+// Dónde viven los datos: Supabase si está configurado; si no, modo demo en este navegador.
+import { createClient } from '@supabase/supabase-js'
+import { seed } from './seed.ts'
+import { LOG_TABLES, TABLES, type Data, type Row, type Table } from './types.ts'
+
+type Match = Record<string, string | number>
+
+export interface Backend {
+  demo: boolean
+  hasSession(): Promise<boolean>
+  signIn(email: string, password: string): Promise<string | null>
+  signOut(): Promise<void>
+  // Lo que tiene historial se carga solo desde el día «since».
+  load(since: string): Promise<Data>
+  insert<T extends Table>(table: T, row: Row<T>): Promise<void>
+  update<T extends Table>(table: T, match: Match, patch: Partial<Row<T>>): Promise<void>
+  remove(table: Table, match: Match): Promise<void>
+  verifyPin(memberId: string, pin: string): Promise<boolean>
+  setPin(memberId: string, pin: string, old?: string): Promise<boolean>
+  subscribe(onChange: () => void): () => void
+}
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
+const key = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+
+function supabaseBackend(url: string, key: string): Backend {
+  const sb = createClient(url, key)
+  const check = <R extends { error: { message: string } | null }>(r: R) => {
+    if (r.error) throw new Error(r.error.message)
+    return r
+  }
+  return {
+    demo: false,
+    hasSession: async () => !!(await sb.auth.getSession()).data.session,
+    signIn: async (email, password) => (await sb.auth.signInWithPassword({ email, password })).error?.message ?? null,
+    signOut: async () => void (await sb.auth.signOut()),
+    async load(since) {
+      const out = {} as Record<Table, unknown[]>
+      await Promise.all(TABLES.map(async (t) => {
+        let q = sb.from(t).select('*')
+        if (LOG_TABLES.includes(t)) q = q.gte('day', since)
+        out[t] = check(await q).data ?? []
+      }))
+      return out as Data
+    },
+    insert: async (table, row) => void check(await sb.from(table).insert(row as never)),
+    update: async (table, match, patch) => void check(await sb.from(table).update(patch as never).match(match)),
+    remove: async (table, match) => void check(await sb.from(table).delete().match(match)),
+    verifyPin: async (p_member, p_pin) => !!check(await sb.rpc('verify_pin', { p_member, p_pin })).data,
+    setPin: async (p_member, p_new, p_old) => !!check(await sb.rpc('set_pin', { p_member, p_new, p_old: p_old ?? null })).data,
+    subscribe(onChange) {
+      const ch = sb.channel('coop').on('postgres_changes', { event: '*', schema: 'public' }, onChange).subscribe()
+      return () => void sb.removeChannel(ch)
+    },
+  }
+}
+
+// Modo demo: todo se guarda en este navegador. Para probar la app sin base de datos.
+function demoBackend(): Backend {
+  const KEY = 'coop-demo'
+  type Store = { data: Data; pins: Record<string, string> }
+  const read = (): Store => {
+    try {
+      const raw = localStorage.getItem(KEY)
+      if (raw) return JSON.parse(raw)
+    } catch { /* sin almacenamiento: se empieza de cero */ }
+    return { data: seed(), pins: {} }
+  }
+  const store = read()
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(store)) } catch { /* no pasa nada */ }
+  }
+  const matches = (row: object, match: Match) =>
+    Object.entries(match).every(([k, v]) => (row as Record<string, unknown>)[k] === v)
+  const rows = (t: Table) => store.data[t] as object[]
+  return {
+    demo: true,
+    hasSession: async () => true,
+    signIn: async () => null,
+    signOut: async () => {},
+    load: async () => structuredClone(store.data),
+    async insert(table, row) { rows(table).push(structuredClone(row)); save() },
+    async update(table, match, patch) {
+      for (const r of rows(table)) if (matches(r, match)) Object.assign(r, patch)
+      save()
+    },
+    async remove(table, match) {
+      (store.data as Record<Table, object[]>)[table] = rows(table).filter((r) => !matches(r, match))
+      save()
+    },
+    verifyPin: async (id, pin) => store.pins[id] === pin,
+    async setPin(id, pin, old) {
+      if (store.pins[id] && store.pins[id] !== old) return false
+      store.pins[id] = pin
+      for (const m of store.data.members) if (m.id === id) m.has_pin = true
+      save()
+      return true
+    },
+    subscribe: () => () => {},
+  }
+}
+
+export const backend: Backend = url && key ? supabaseBackend(url, key) : demoBackend()
