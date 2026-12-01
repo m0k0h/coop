@@ -23,6 +23,21 @@ export const doneOn = (data: Data, day: string, memberId?: string) =>
 export const minutesOn = (data: Data, day: string, memberId?: string) =>
   doneOn(data, day, memberId).reduce((s, l) => s + l.minutes, 0)
 
+// Orden de las tareas: el que se pone en Configurar, y a igualdad, por nombre.
+export const byOrder = (a: Task, b: Task) => (a.sort ?? 0) - (b.sort ?? 0) || a.name.localeCompare(b.name, 'es')
+
+// Agrupa tareas por zona, con las zonas y las tareas en su orden. Las zonas vacías no salen.
+export const groupByZone = (data: Data, tasks: Task[]) =>
+  data.zones
+    .slice()
+    .sort((a, b) => a.sort - b.sort)
+    .map((zone) => ({ zone, tasks: tasks.filter((t) => t.zone_id === zone.id).sort(byOrder) }))
+    .filter((g) => g.tasks.length > 0)
+
+// Siguiente posición libre al final de una zona.
+export const nextSort = (data: Data, zoneId: string) =>
+  Math.max(0, ...data.tasks.filter((t) => t.zone_id === zoneId).map((t) => t.sort ?? 0)) + 1
+
 // Tareas sin dueño que este miembro puede hacer hoy.
 export const freeTasks = (data: Data, day: string, memberId: string) =>
   data.tasks.filter((t) => isDue(t, day) && canDo(data, t, memberId) && !logOf(data, t, day))

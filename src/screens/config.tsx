@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import { backend } from '../lib/backend.ts'
 import { WEEKDAYS, WEEKDAYS_LETTER, WEEKDAYS_SHORT, weekday } from '../lib/dates.ts'
-import { canDo, kids } from '../lib/logic.ts'
+import { byOrder, canDo, kids, nextSort } from '../lib/logic.ts'
 import type { Frequency, PlanItem } from '../lib/types.ts'
 import { newId, useStore } from '../store.tsx'
 import type { Problem } from '../lib/types.ts'
@@ -107,8 +107,9 @@ export function TaskEdit({ id }: { id: string }) {
   const save = () => {
     const row = { name: name.trim(), zone_id: zone, minutes, frequency: freq, weekdays: days.slice().sort() }
     const tid = orig?.id ?? newId()
-    if (orig) upd('tasks', { id: tid }, row)
-    else ins('tasks', { id: tid, icon: null, active: true, ...row })
+    // Nueva, o cambiada de zona: va al final de su zona.
+    if (orig) upd('tasks', { id: tid }, orig.zone_id === zone ? row : { ...row, sort: nextSort(data, zone) })
+    else ins('tasks', { id: tid, icon: null, active: true, sort: nextSort(data, zone), ...row })
     for (const m of data.members) {
       const had = !!orig && canDo(data, orig, m.id)
       if (who.includes(m.id) && !had) ins('task_members', { task_id: tid, member_id: m.id })
@@ -175,7 +176,7 @@ export function Times() {
     <Page>
       <BackHeader to="/config" title="Tiempos" sub="Minutos estimados de cada tarea" />
       {zonesSorted(data.zones).map((z) => {
-        const list = data.tasks.filter((t) => t.active && t.zone_id === z.id)
+        const list = data.tasks.filter((t) => t.active && t.zone_id === z.id).sort(byOrder)
         if (!list.length) return null
         return (
           <section key={z.id} className={`${card} flex flex-col px-3.5 pt-1 pb-2`}>
@@ -226,7 +227,7 @@ export function Plan() {
   const cur = editing ? itemsOf(kid.id, editing) : []
   const activity = cur.find((p) => p.kind === 'activity')
   const any = cur.find((p) => p.kind === 'any_task')
-  const kidTasks = data.tasks.filter((t) => t.active && t.frequency === 'daily' && canDo(data, t, kid.id))
+  const kidTasks = data.tasks.filter((t) => t.active && t.frequency === 'daily' && canDo(data, t, kid.id)).sort(byOrder)
 
   return (
     <Page>

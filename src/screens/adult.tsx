@@ -2,11 +2,11 @@
 import { useState } from 'react'
 import { addDays, dayMonth, longDate, mins, weekStart } from '../lib/dates.ts'
 import {
-  adults, canDo, doneOn, freeTasks, iconOf, isDue, kidDay, kids, logOf, minutesOn,
+  adults, byOrder, canDo, doneOn, freeTasks, groupByZone, iconOf, isDue, kidDay, kids, logOf, minutesOn,
 } from '../lib/logic.ts'
 import type { Member, Task } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
-import { Avatar, btnGhost, btnPrimary, card, Chip, h2, Icon, inkOn, Logo, nav, Page, PinSheet, Sheet } from '../ui.tsx'
+import { Avatar, btnGhost, btnPrimary, card, Chip, h2, h3, Icon, inkOn, Logo, nav, Page, PinSheet, Sheet } from '../ui.tsx'
 
 const soft = (c: string) => `color-mix(in srgb, ${c} 45%, white)`
 
@@ -76,6 +76,16 @@ export function Hoy() {
   const mine = data.tasks.filter((t) => isDue(t, day) && logOf(data, t, day)?.status === 'claimed' && logOf(data, t, day)?.member_id === me.id)
   const free = freeTasks(data, day, me.id).filter((t) => t.frequency === 'daily')
   const doneToday = doneOn(data, day).length
+  const row = (t: Task) => (
+    <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
+      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-accent"><Icon name={iconOf(data, t)} /></div>
+      <div className="min-w-0 flex-1">
+        <div className="text-[15px] leading-5 font-extrabold">{t.name}</div>
+        <div className="text-[13px] leading-[18px] text-muted">{t.minutes} min</div>
+      </div>
+      <button type="button" onClick={() => doneTask(t, me.id)} className="h-11 rounded-xl bg-accent px-3.5 text-sm font-extrabold text-white">Hecha</button>
+    </div>
+  )
   return (
     <Page tab="hoy">
       <header className="flex items-center justify-between gap-3">
@@ -124,16 +134,16 @@ export function Hoy() {
           <h2 className={h2}>Tareas libres</h2>
           <div className="text-[13px] font-bold text-muted">{free.length ? `Quedan ${free.length}` : 'No queda ninguna'}</div>
         </div>
-        {[...mine, ...free].map((t) => (
-          <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
-            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-accent"><Icon name={iconOf(data, t)} /></div>
-            <div className="min-w-0 flex-1">
-              <div className="text-[15px] leading-5 font-extrabold">{t.name}</div>
-              <div className="text-[13px] leading-[18px] text-muted">
-                {data.zones.find((z) => z.id === t.zone_id)?.name} · {t.minutes} min{mine.includes(t) ? ' · Te la has pedido' : ''}
-              </div>
-            </div>
-            <button type="button" onClick={() => doneTask(t, me.id)} className="h-11 rounded-xl bg-accent px-3.5 text-sm font-extrabold text-white">Hecha</button>
+        {mine.length > 0 && (
+          <div className="flex flex-col gap-2">
+            <h3 className={h3}>Te las has pedido</h3>
+            {mine.sort(byOrder).map(row)}
+          </div>
+        )}
+        {groupByZone(data, free).map(({ zone, tasks }) => (
+          <div key={zone.id} className="flex flex-col gap-2">
+            <h3 className={h3}>{zone.name}</h3>
+            {tasks.map(row)}
           </div>
         ))}
       </section>
@@ -145,7 +155,8 @@ export function Hoy() {
 const FILTERS = [['daily', 'Hoy'], ['weekly', 'Semana'], ['monthly', 'Mes'], ['all', 'Todas']] as const
 
 export function Tareas() {
-  const { data, day, me, doneTask, claimTask, freeTask } = useStore()
+  const { data, day, me, doneTask, claimTask, freeTask, upd } = useStore()
+  const [ordering, setOrdering] = useState(false)
   const [filter, setFilter] = useState<(typeof FILTERS)[number][0]>('daily')
   const [q, setQ] = useState('')
   const [closed, setClosed] = useState<string[]>([])
@@ -159,6 +170,41 @@ export function Tareas() {
   const selLog = sel && logOf(data, sel, day)
   const who = (id: string) => data.members.find((m) => m.id === id)
   const act = (fn: () => void) => { fn(); setSel(null) }
+  // Sube o baja una tarea dentro de su zona y renumera la zona entera.
+  const move = (list: Task[], i: number, dir: -1 | 1) => {
+    const next = list.slice()
+    ;[next[i], next[i + dir]] = [next[i + dir], next[i]]
+    next.forEach((t, j) => { if (t.sort !== j + 1) upd('tasks', { id: t.id }, { sort: j + 1 }) })
+  }
+
+  if (ordering) {
+    return (
+      <Page tab="tareas">
+        <header className="flex items-start justify-between gap-3">
+          <div className="flex flex-col">
+            <h1 className="m-0 font-display text-[28px] leading-[34px] font-semibold">Ordenar tareas</h1>
+            <div className="text-sm font-bold text-muted">Así salen en todas las listas</div>
+          </div>
+          <button type="button" onClick={() => setOrdering(false)} className="min-h-11 rounded-xl bg-ink px-4 text-sm font-extrabold text-white">Listo</button>
+        </header>
+        {groupByZone(data, active).map(({ zone, tasks }) => (
+          <section key={zone.id} className={`${card} flex flex-col px-3.5 pt-1 pb-2`}>
+            <h2 className={`${h2} flex min-h-11 items-center`}>{zone.name}</h2>
+            {tasks.map((t, i) => (
+              <div key={t.id} className="flex min-h-12 items-center gap-2 border-t border-chip">
+                <span className="w-5 text-right text-[13px] font-bold text-muted tabular-nums">{i + 1}</span>
+                <span className="min-w-0 flex-1 text-sm font-extrabold">{t.name}</span>
+                <button type="button" aria-label={`Subir ${t.name}`} disabled={i === 0} onClick={() => move(tasks, i, -1)}
+                  className="flex size-11 items-center justify-center rounded-xl bg-chip disabled:opacity-30"><Icon name="next" stroke={2.5} className="-rotate-90" /></button>
+                <button type="button" aria-label={`Bajar ${t.name}`} disabled={i === tasks.length - 1} onClick={() => move(tasks, i, 1)}
+                  className="flex size-11 items-center justify-center rounded-xl bg-chip disabled:opacity-30"><Icon name="next" stroke={2.5} className="rotate-90" /></button>
+              </div>
+            ))}
+          </section>
+        ))}
+      </Page>
+    )
+  }
 
   return (
     <Page tab="tareas">
@@ -167,11 +213,14 @@ export function Tareas() {
           <h1 className="m-0 font-display text-[28px] leading-[34px] font-semibold">Tareas</h1>
           <div className="text-sm font-bold text-muted">{active.length} en casa · {inFilter('daily').length} tocan hoy</div>
         </div>
-        {waiting > 0 && (
-          <a href="#/ocio" className="flex min-h-11 items-center rounded-xl bg-soft px-3 text-[13px] font-extrabold text-accent-dark">
-            {waiting === 1 ? '1 premio pendiente' : `${waiting} premios pendientes`}
-          </a>
-        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          {waiting > 0 && (
+            <a href="#/ocio" className="flex min-h-11 items-center rounded-xl bg-soft px-3 text-[13px] font-extrabold text-accent-dark">
+              {waiting === 1 ? '1 premio pendiente' : `${waiting} premios pendientes`}
+            </a>
+          )}
+          <button type="button" onClick={() => setOrdering(true)} className="min-h-11 rounded-xl bg-white px-3.5 text-sm font-extrabold">Ordenar</button>
+        </div>
       </header>
       <input type="search" placeholder="Buscar tarea" aria-label="Buscar tarea" value={q} onChange={(e) => setQ(e.target.value)}
         className="h-11 rounded-[14px] border-2 border-transparent bg-white px-3.5 text-[15px] font-bold outline-none placeholder:text-muted focus:border-ink" />
@@ -180,9 +229,7 @@ export function Tareas() {
           <Chip key={f} on={filter === f} onClick={() => setFilter(f)}>{label} · {inFilter(f).length}</Chip>
         ))}
       </div>
-      {data.zones.slice().sort((a, b) => a.sort - b.sort).map((z) => {
-        const list = shown.filter((t) => t.zone_id === z.id)
-        if (!list.length) return null
+      {groupByZone(data, shown).map(({ zone: z, tasks: list }) => {
         const done = list.filter((t) => isDue(t, day) && logOf(data, t, day)?.status === 'done').length
         const open = !!q || !closed.includes(z.id)
         return (

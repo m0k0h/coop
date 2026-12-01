@@ -1,10 +1,11 @@
 // Pantallas de los peques: sus retos, pedir el premio y candado abierto.
 // «big» es la versión de Lain: mayúsculas, pocas palabras, iconos y botones enormes.
 import { useEffect, useState } from 'react'
-import { adults, freeTasks, iconOf, kidDay, logOf, type Reto } from '../lib/logic.ts'
+import { adults, byOrder, freeTasks, groupByZone, iconOf, kidDay, logOf, type Reto } from '../lib/logic.ts'
+import type { Task } from '../lib/types.ts'
 import type { Member } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
-import { Avatar, Icon, Page, PinSheet, Sheet, Star } from '../ui.tsx'
+import { Avatar, h3, Icon, Page, PinSheet, Sheet, Star } from '../ui.tsx'
 
 const say = (text: string) => {
   if (!('speechSynthesis' in window)) return
@@ -48,6 +49,19 @@ export function Kid() {
     const okBy = data.members.find((m) => m.id === d.unlock!.approved_by)?.name
     const extras = reward?.extra && d.granted < reward.cap_minutes ? freeTasks(data, day, me.id) : []
     const mine = data.tasks.filter((t) => logOf(data, t, day)?.status === 'claimed' && logOf(data, t, day)?.member_id === me.id)
+    const extraRow = (t: Task, claimed: boolean) => (
+      <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-accent"><Icon name={iconOf(data, t)} /></div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[15px] leading-5 font-extrabold">{t.name}</div>
+          <div className="text-[13px] leading-[18px] font-bold text-accent-dark">+{t.minutes} min de ocio</div>
+        </div>
+        <button type="button" onClick={() => (claimed ? store.doneTask(t, me.id) : store.claimTask(t, me.id))}
+          className={`h-11 rounded-xl px-3.5 text-sm font-extrabold ${claimed ? 'bg-accent text-white' : 'border-2 border-accent bg-white text-accent'}`}>
+          {claimed ? 'Hecha' : 'Me la pido'}
+        </button>
+      </div>
+    )
     if (big) {
       return (
         <div className={`flex flex-1 flex-col items-center gap-4 bg-accent px-5 pt-12 pb-7 text-white ${wrap}`}>
@@ -95,22 +109,18 @@ export function Kid() {
               Cada tarea extra suma sus minutos de ocio. Tope de hoy: {reward.cap_minutes} min.
               {d.granted >= reward.cap_minutes && ' Ya has llegado al tope.'}
             </div>
-            {[...mine, ...extras].map((t) => {
-              const claimed = mine.includes(t)
-              return (
-                <div key={t.id} className="flex items-center gap-3 rounded-2xl bg-white px-3 py-2.5">
-                  <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-accent"><Icon name={iconOf(data, t)} /></div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-[15px] leading-5 font-extrabold">{t.name}</div>
-                    <div className="text-[13px] leading-[18px] font-bold text-accent-dark">+{t.minutes} min de ocio</div>
-                  </div>
-                  <button type="button" onClick={() => (claimed ? store.doneTask(t, me.id) : store.claimTask(t, me.id))}
-                    className={`h-11 rounded-xl px-3.5 text-sm font-extrabold ${claimed ? 'bg-accent text-white' : 'border-2 border-accent bg-white text-accent'}`}>
-                    {claimed ? 'Hecha' : 'Me la pido'}
-                  </button>
-                </div>
-              )
-            })}
+            {mine.length > 0 && (
+              <div className="flex flex-col gap-2">
+                <h3 className={h3}>Te las has pedido</h3>
+                {mine.sort(byOrder).map((t) => extraRow(t, true))}
+              </div>
+            )}
+            {groupByZone(data, extras).map(({ zone, tasks }) => (
+              <div key={zone.id} className="flex flex-col gap-2">
+                <h3 className={h3}>{zone.name}</h3>
+                {tasks.map((t) => extraRow(t, false))}
+              </div>
+            ))}
           </section>
         )}
       </Page>
@@ -217,13 +227,18 @@ export function Kid() {
       {picking && (
         <Sheet title="¿Qué tarea has hecho?" onClose={() => setPicking(false)}>
           <div className="flex flex-col gap-2 font-sans tracking-normal normal-case">
-            {options.map((t) => (
+            {groupByZone(data, options).map(({ zone, tasks }) => (
+              <div key={zone.id} className="flex flex-col gap-2">
+                <h3 className={h3}>{zone.name}</h3>
+                {tasks.map((t) => (
               <button key={t.id} type="button" onClick={() => { store.doneTask(t, me.id); setPicking(false) }}
                 className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-3 text-left">
                 <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-accent"><Icon name={iconOf(data, t)} /></span>
                 <span className="flex-1 text-[15px] font-extrabold">{t.name}</span>
                 <span className="text-[13px] text-muted">{t.minutes} min</span>
               </button>
+                ))}
+              </div>
             ))}
           </div>
         </Sheet>

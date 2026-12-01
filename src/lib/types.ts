@@ -22,6 +22,7 @@ export type Task = {
   frequency: Frequency
   weekdays: number[]
   active: boolean
+  sort: number  // orden dentro de su zona
 }
 export type TaskMember = { task_id: string; member_id: string }
 export type TaskLog = {

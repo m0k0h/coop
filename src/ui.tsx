@@ -295,3 +295,5 @@ export const btnPrimary = 'flex min-h-12 items-center justify-center gap-2 round
 export const btnGhost = 'flex min-h-12 items-center justify-center gap-2 rounded-[14px] border-2 border-accent bg-white px-4 text-[15px] font-extrabold text-accent'
 export const card = 'rounded-[20px] bg-white'
 export const h2 = 'm-0 text-[15px] leading-[22px] font-extrabold'
+// Título de cada zona dentro de una lista de tareas.
+export const h3 = 'm-0 mt-1.5 pl-1 text-[13px] font-extrabold text-muted'
