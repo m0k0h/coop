@@ -197,7 +197,10 @@ export function Stepper({ value, onChange, step = 5, min = 5, max = 240, label }
 }
 
 // Hoja que sube desde abajo, para acciones y formularios cortos.
-export function Sheet({ title, onClose, children }: { title: string; onClose(): void; children: ReactNode }) {
+// «big» es para la vista simple (Lain): mayúsculas, letra grande y un botón junto al título («action»).
+export function Sheet({ title, onClose, children, big, action }: {
+  title: string; onClose(): void; children: ReactNode; big?: boolean; action?: ReactNode
+}) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     document.addEventListener('keydown', on)
@@ -206,10 +209,13 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
   return (
     <div className="fixed inset-0 z-20 flex items-end justify-center bg-ink/50" onClick={onClose}>
       <div role="dialog" aria-modal="true" aria-label={title} onClick={(e) => e.stopPropagation()}
-        className="flex max-h-[90dvh] w-full max-w-[480px] flex-col gap-3 overflow-y-auto rounded-t-3xl bg-bg p-5 font-sans tracking-normal normal-case pb-[max(20px,env(safe-area-inset-bottom))]">
+        className={`flex max-h-[90dvh] w-full max-w-[480px] flex-col gap-3 overflow-y-auto rounded-t-3xl bg-bg p-5 pb-[max(20px,env(safe-area-inset-bottom))] ${big ? 'font-display tracking-[1px] uppercase' : 'font-sans tracking-normal normal-case'}`}>
         <div className="flex items-center justify-between gap-3">
-          <h2 className="m-0 font-display text-xl font-semibold">{title}</h2>
-          <button type="button" onClick={onClose} className="min-h-11 rounded-xl bg-white px-3.5 text-sm font-extrabold">Cerrar</button>
+          <h2 className={`m-0 font-display font-semibold ${big ? 'text-[26px] leading-8' : 'text-xl'}`}>{title}</h2>
+          <div className="flex shrink-0 items-center gap-2">
+            {action}
+            <button type="button" onClick={onClose} className={`rounded-xl bg-white px-3.5 ${big ? 'min-h-12 text-lg font-semibold' : 'min-h-11 text-sm font-extrabold'}`}>Cerrar</button>
+          </div>
         </div>
         {children}
       </div>
