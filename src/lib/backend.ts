@@ -22,7 +22,16 @@ export interface Backend {
 
 // Sin espacios ni comillas que se cuelen al pegar los valores en los secretos.
 const env = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/^["']|["']$/g, '') : '') || undefined
-const url = env(import.meta.env.VITE_SUPABASE_URL)
+// De la URL solo vale el dominio: si se pega con un trozo detrás (p. ej. «/rest/v1/»),
+// Supabase responde «Invalid path specified in request URL».
+const origin = (v?: string) => {
+  try {
+    return v ? new URL(v).origin : undefined
+  } catch {
+    return v
+  }
+}
+const url = origin(env(import.meta.env.VITE_SUPABASE_URL))
 const key = env(import.meta.env.VITE_SUPABASE_ANON_KEY)
 
 function supabaseBackend(url: string, key: string): Backend {
