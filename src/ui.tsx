@@ -86,8 +86,8 @@ export function Logo({ width = 132 }: { width?: number }) {
       <circle cx="176" cy="62" r="40" stroke="#E8375C" />
       <path d="M200.6 55.1A40 40 0 0 1 223.1 25.7" stroke="#F6F6F8" strokeWidth="32" />
       <path d="M200.6 55.1A40 40 0 0 1 223.1 25.7" stroke="#4A4E58" />
-      <circle cx="346" cy="62" r="40" stroke="#E8375C" />
-      <path d="M306 22V152" stroke="#E8375C" strokeLinecap="round" />
+      <circle cx="346" cy="62" r="40" stroke="#4A4E58" />
+      <path d="M306 22V152" stroke="#4A4E58" strokeLinecap="round" />
     </svg>
   )
 }
