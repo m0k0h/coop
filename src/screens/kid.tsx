@@ -225,19 +225,38 @@ export function Kid() {
         </div>
       )}
       {picking && (
-        <Sheet title="¿Qué tarea has hecho?" onClose={() => setPicking(false)}>
-          <div className="flex flex-col gap-2 font-sans tracking-normal normal-case">
+        <Sheet title={big ? '¿Qué has hecho?' : '¿Qué tarea has hecho?'} big={big} onClose={() => setPicking(false)}
+          action={big && (
+            <button type="button" aria-label="Escuchar" onClick={() => say('¿Qué has hecho?')}
+              className="flex size-12 items-center justify-center rounded-full bg-white"><Icon name="sound" size={26} /></button>
+          )}>
+          <div className="flex flex-col gap-2">
             {groupByZone(data, options).map(({ zone, tasks }) => (
               <div key={zone.id} className="flex flex-col gap-2">
-                <h3 className={h3}>{zone.name}</h3>
-                {tasks.map((t) => (
-              <button key={t.id} type="button" onClick={() => { store.doneTask(t, me.id); setPicking(false) }}
-                className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-3 text-left">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-accent"><Icon name={iconOf(data, t)} /></span>
-                <span className="flex-1 text-[15px] font-extrabold">{t.name}</span>
-                <span className="text-[13px] text-muted">{t.minutes} min</span>
-              </button>
-                ))}
+                <h3 className={big ? 'm-0 mt-2 pl-1 text-lg font-semibold text-muted' : h3}>{zone.name}</h3>
+                {tasks.map((t) => {
+                  const pick = () => { store.doneTask(t, me.id); setPicking(false) }
+                  if (big) {
+                    // Vista de Lain: icono grande, nombre en mayúsculas y botón para escucharlo.
+                    return (
+                      <div key={t.id} className="flex items-center gap-2 rounded-3xl bg-white p-2.5">
+                        <button type="button" onClick={pick} className="flex min-h-20 min-w-0 flex-1 items-center gap-4 text-left">
+                          <span className="flex size-16 shrink-0 items-center justify-center rounded-[20px] bg-soft"><Icon name={iconOf(data, t)} size={38} /></span>
+                          <span className="min-w-0 flex-1 text-[22px] leading-7">{t.name}</span>
+                        </button>
+                        <button type="button" aria-label={`Escuchar ${t.name}`} onClick={() => say(t.name)}
+                          className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg"><Icon name="sound" size={26} /></button>
+                      </div>
+                    )
+                  }
+                  return (
+                    <button key={t.id} type="button" onClick={pick} className="flex min-h-14 items-center gap-3 rounded-2xl bg-white px-3 text-left">
+                      <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-chip text-accent"><Icon name={iconOf(data, t)} /></span>
+                      <span className="flex-1 text-[15px] font-extrabold">{t.name}</span>
+                      <span className="text-[13px] text-muted">{t.minutes} min</span>
+                    </button>
+                  )
+                })}
               </div>
             ))}
           </div>
