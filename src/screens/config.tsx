@@ -22,7 +22,7 @@ export function Config() {
     ['/tareas', 'list', 'Tareas', `${active} tareas en ${data.zones.length} zonas. Añadir, editar y quién puede hacerlas.`],
     ['/config/tiempos', 'clock', 'Tiempos', 'Los minutos estimados de cada tarea, que son los que suman.'],
     ['/config/calendario', 'calendar', 'Calendario', `Los retos de ${kidNames} para cada día, con sus extraescolares.`],
-    ['/config/premios', 'gift', 'Premios', 'Qué desbloquea cada uno y el premio de la casa.'],
+    ['/config/premios', 'gift', 'Premios', 'Qué desbloquea cada uno con sus retos.'],
   ]
   return (
     <Page>
@@ -330,7 +330,6 @@ export function Plan() {
 // ───────────── Config 6 · Premios ─────────────
 export function Rewards() {
   const { data, ins, upd } = useStore()
-  const house = data.settings[0]
   return (
     <Page>
       <BackHeader to="/config" title="Premios" sub="Qué se abre al cumplir los retos" />
@@ -366,15 +365,7 @@ export function Rewards() {
           </section>
         )
       })}
-      <section className={`${card} flex flex-col gap-2 p-3.5`}>
-        <h2 className="m-0 font-display text-xl font-semibold">Reto de la casa</h2>
-        <div className="text-[13px] text-muted">Cuando entre todos se hace todo lo del día</div>
-        <label className="flex flex-col gap-1.5 text-sm font-extrabold">Premio de todos
-          <input className={input} value={house?.house_reward ?? ''}
-            onChange={(e) => (house ? upd('settings', { id: 1 }, { house_reward: e.target.value }) : ins('settings', { id: 1, house_reward: e.target.value }))} />
-        </label>
-      </section>
-      <div className="text-center text-[13px] text-muted">Los adultos no tienen premio: su tiempo solo se suma al de la casa.</div>
+      <div className="text-center text-[13px] text-muted">Los adultos no tienen premio: su tiempo se suma a la cooperación de cada día.</div>
     </Page>
   )
 }
