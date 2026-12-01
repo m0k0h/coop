@@ -62,8 +62,12 @@ create table if not exists tasks (
   -- Solo para las diarias: 1 = lunes … 7 = domingo.
   weekdays smallint[] not null default '{1,2,3,4,5,6,7}',
   active boolean not null default true,  -- «Eliminar tarea» la apaga, para no perder el historial
+  sort int not null default 0,          -- orden dentro de su zona
   created_at timestamptz not null default now()
 );
+
+-- Para bases de datos creadas antes de que hubiera orden.
+alter table tasks add column if not exists sort int not null default 0;
 
 -- Quién puede hacer cada tarea.
 create table if not exists task_members (

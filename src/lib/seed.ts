@@ -22,10 +22,10 @@ export function seed(): Data {
   const zone = (name: string, icon: string, list: [string, number, Frequency, string[], string?][]) => {
     const zid = id()
     zones.push({ id: zid, name, icon, sort: zones.length + 1 })
-    for (const [tname, minutes, frequency, who, ticon] of list) {
+    for (const [i, [tname, minutes, frequency, who, ticon]] of list.entries()) {
       const tid = id()
       byName[tname] = tid
-      tasks.push({ id: tid, name: tname, zone_id: zid, minutes, icon: ticon ?? null, frequency, weekdays: [1, 2, 3, 4, 5, 6, 7], active: true })
+      tasks.push({ id: tid, name: tname, zone_id: zid, minutes, icon: ticon ?? null, frequency, weekdays: [1, 2, 3, 4, 5, 6, 7], active: true, sort: i + 1 })
       for (const member_id of who) task_members.push({ task_id: tid, member_id })
     }
   }
