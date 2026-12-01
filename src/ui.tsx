@@ -173,10 +173,11 @@ export function BackHeader({ to, title, sub }: { to: string; title: string; sub?
   )
 }
 
-export function Chip({ on, onClick, children, label }: { on: boolean; onClick(): void; children: ReactNode; label?: string }) {
+// «small»: para filas de filtros que tienen que caber en una línea en el móvil.
+export function Chip({ on, onClick, children, label, small }: { on: boolean; onClick(): void; children: ReactNode; label?: string; small?: boolean }) {
   return (
     <button type="button" aria-pressed={on} aria-label={label} onClick={onClick}
-      className={`min-h-11 rounded-xl px-3.5 text-sm font-extrabold ${on ? 'bg-ink text-white' : 'bg-white text-ink'}`}>
+      className={`rounded-xl font-extrabold ${small ? 'min-h-10 shrink-0 px-2.5 text-[13px] whitespace-nowrap' : 'min-h-11 px-3.5 text-sm'} ${on ? 'bg-ink text-white' : 'bg-white text-ink'}`}>
       {children}
     </button>
   )

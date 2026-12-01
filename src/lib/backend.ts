@@ -1,7 +1,7 @@
 // Dónde viven los datos: Supabase si está configurado; si no, modo demo en este navegador.
 import { createClient } from '@supabase/supabase-js'
 import { seed } from './seed.ts'
-import { LOG_TABLES, TABLES, type Data, type Row, type Table } from './types.ts'
+import { LOG_TABLES, TABLES, type Data, type Row, type Table, type TaskLog } from './types.ts'
 
 type Match = Record<string, string | number>
 
@@ -15,6 +15,8 @@ export interface Backend {
   insert<T extends Table>(table: T, row: Row<T>): Promise<void>
   update<T extends Table>(table: T, match: Match, patch: Partial<Row<T>>): Promise<void>
   remove(table: Table, match: Match): Promise<void>
+  // Las últimas veces que se hizo una tarea, de la más reciente a la más antigua.
+  history(taskId: string, limit: number): Promise<TaskLog[]>
   verifyPin(memberId: string, pin: string): Promise<boolean>
   setPin(memberId: string, pin: string, old?: string): Promise<boolean>
   subscribe(onChange: () => void): () => void
@@ -64,6 +66,9 @@ function supabaseBackend(url: string, key: string): Backend {
     insert: async (table, row) => void check(await sb.from(table).insert(row as never)),
     update: async (table, match, patch) => void check(await sb.from(table).update(patch as never).match(match)),
     remove: async (table, match) => void check(await sb.from(table).delete().match(match)),
+    history: async (taskId, limit) =>
+      (check(await sb.from('task_log').select('*').eq('task_id', taskId).eq('status', 'done')
+        .order('day', { ascending: false }).order('done_at', { ascending: false }).limit(limit)).data ?? []) as TaskLog[],
     verifyPin: async (p_member, p_pin) => !!check(await sb.rpc('verify_pin', { p_member, p_pin })).data,
     setPin: async (p_member, p_new, p_old) => !!check(await sb.rpc('set_pin', { p_member, p_new, p_old: p_old ?? null })).data,
     subscribe(onChange) {
@@ -106,6 +111,9 @@ function demoBackend(): Backend {
       (store.data as Record<Table, object[]>)[table] = rows(table).filter((r) => !matches(r, match))
       save()
     },
+    history: async (taskId, limit) =>
+      store.data.task_log.filter((l) => l.task_id === taskId && l.status === 'done')
+        .sort((a, b) => b.day.localeCompare(a.day) || (b.done_at ?? '').localeCompare(a.done_at ?? '')).slice(0, limit),
     verifyPin: async (id, pin) => store.pins[id] === pin,
     async setPin(id, pin, old) {
       if (store.pins[id] && store.pins[id] !== old) return false
