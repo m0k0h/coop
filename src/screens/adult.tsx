@@ -187,7 +187,6 @@ export function Tareas() {
       <header className="flex items-start justify-between gap-3">
         <div className="flex flex-col">
           <h1 className="m-0 font-display text-[28px] leading-[34px] font-semibold">Tareas</h1>
-          <div className="text-sm font-bold text-muted">{active.length} en casa · {active.filter((t) => t.frequency === 'daily' && isDue(t, day)).length} tocan hoy</div>
         </div>
         {waiting > 0 && (
           <a href="#/ocio" className="flex min-h-11 items-center rounded-xl bg-soft px-3 text-[13px] font-extrabold text-accent-dark">
