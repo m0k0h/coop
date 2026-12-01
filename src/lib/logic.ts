@@ -100,10 +100,6 @@ export function kidDay(data: Data, kid: Member, day: string): KidDay {
   }
 }
 
-// Segundos de ocio gastados, contando el tramo que está corriendo ahora.
-export const usedSeconds = (u: Unlock, now = Date.now()) =>
-  u.used_seconds + (u.running_since ? Math.max(0, Math.round((now - Date.parse(u.running_since)) / 1000)) : 0)
-
 export const iconOf = (data: Data, t: Task) =>
   t.icon ?? data.zones.find((z) => z.id === t.zone_id)?.icon ?? 'home'
 

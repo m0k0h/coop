@@ -2,6 +2,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { backend } from './lib/backend.ts'
 import type { Member, Problem } from './lib/types.ts'
+import { useStore } from './store.tsx'
 
 // ───────────── Navegación (por hash, para que funcione en GitHub Pages) ─────────────
 const path = () => window.location.hash.slice(1) || '/'
@@ -221,6 +222,7 @@ export function Sheet({ title, onClose, children }: { title: string; onClose(): 
 export function PinSheet({ member, reason, onOk, onClose }: {
   member: Member; reason?: string; onOk(): void; onClose(): void
 }) {
+  const { upd } = useStore()
   const creating = !member.has_pin
   const [pin, setPin] = useState('')
   const [first, setFirst] = useState<string | null>(null)  // al crear: primer intento, para repetirlo
@@ -239,6 +241,8 @@ export function PinSheet({ member, reason, onOk, onClose }: {
         setFirst(null)
         setMsg(problem('No coinciden. Empieza otra vez'))
       } else if (await backend.setPin(member.id, value)) {
+        // Que el resto de la app sepa ya que tiene PIN, sin esperar a recargar.
+        upd('members', { id: member.id }, { has_pin: true })
         return onOk()
       } else setMsg(problem('No se ha podido guardar el PIN'))
     } catch (e) {
