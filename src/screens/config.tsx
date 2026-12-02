@@ -2,7 +2,7 @@
 import { useState, type ReactNode } from 'react'
 import { backend } from '../lib/backend.ts'
 import { WEEKDAYS, WEEKDAYS_LETTER, WEEKDAYS_SHORT, weekday } from '../lib/dates.ts'
-import { byOrder, canDo, kids, nextSort } from '../lib/logic.ts'
+import { byOrder, canDo, GROUP_NAME, kids, nextSort } from '../lib/logic.ts'
 import type { Frequency, PlanItem } from '../lib/types.ts'
 import { newId, useStore } from '../store.tsx'
 import type { Problem } from '../lib/types.ts'
@@ -173,6 +173,7 @@ export function Plan() {
   const [kidId, setKidId] = useState(ks[0]?.id)
   const [editing, setEditing] = useState<number | null>(null)
   const [newReto, setNewReto] = useState('')
+  const [newRetoAll, setNewRetoAll] = useState('')
   const kid = ks.find((k) => k.id === kidId)
   if (!kid) return <Page><BackHeader to="/config" title="Calendario" /></Page>
 
@@ -186,6 +187,24 @@ export function Plan() {
   const add = (wd: number, p: Partial<PlanItem> & { kind: PlanItem['kind'] }) =>
     ins('plan_items', { id: newId(), member_id: kid.id, weekday: wd, challenge_id: null, task_id: null, count: 1, label: null, sort: Date.now() % 1e9, ...p })
   const others = ks.filter((k) => k.id !== kid.id)
+  const isMinor = (p: PlanItem) => p.kind === 'challenge' && !!data.challenges.find((c) => c.id === p.challenge_id)?.minor
+  // Un reto personal en un día de este peque: lo pone o lo quita.
+  const dayItem = (cid: string, wd: number) =>
+    data.plan_items.find((p) => p.member_id === kid.id && p.weekday === wd && p.kind === 'challenge' && p.challenge_id === cid)
+  const setDay = (cid: string, wd: number, on: boolean) => {
+    const it = dayItem(cid, wd)
+    if (on && !it) add(wd, { kind: 'challenge', challenge_id: cid })
+    if (!on && it) del('plan_items', { id: it.id })
+  }
+  const allDays = [1, 2, 3, 4, 5, 6, 7]
+  // Si ya existe un reto con ese nombre (p. ej. creado para el otro peque), se reutiliza.
+  const createReto = (name: string, minor: boolean) => {
+    const same = data.challenges.find((c) => c.name.trim().toLowerCase() === name.toLowerCase())
+    const cid = same?.id ?? newId()
+    if (!same) ins('challenges', { id: cid, name, icon: minor ? 'check' : 'star', sort: data.challenges.length + 1, minor })
+    else if (same.minor !== minor) upd('challenges', { id: cid }, { minor })
+    allDays.forEach((wd) => setDay(cid, wd, true))
+  }
   const copyTo = (otherId: string, name: string) => {
     if (!confirm(`¿Copiar el plan de ${kid.name} a ${name}? Se sustituye el suyo.`)) return
     del('plan_items', { member_id: otherId })
@@ -217,9 +236,12 @@ export function Plan() {
                 {d}{weekday(day) === i + 1 && <div className="text-[11px] font-extrabold text-accent">Hoy</div>}
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                {list.map((p) => (
+                {list.filter((p) => !isMinor(p)).map((p) => (
                   <span key={p.id} className={`rounded-[9px] px-2 py-1 text-xs font-extrabold ${p.kind === 'activity' ? 'bg-ink text-white' : 'bg-chip'}`}>{label(p)}</span>
                 ))}
+                {list.some(isMinor) && (
+                  <span className="rounded-[9px] bg-soft px-2 py-1 text-xs font-extrabold text-accent-dark">{GROUP_NAME} · {list.filter(isMinor).length}</span>
+                )}
                 {!list.length && <span className="text-[13px] text-muted">Sin retos</span>}
               </div>
               <button type="button" aria-label={`Editar ${WEEKDAYS[i].toLowerCase()}`} onClick={() => setEditing(i + 1)}
@@ -229,6 +251,46 @@ export function Plan() {
         })}
       </section>
       <div className="text-[13px] text-muted">Los días con extraescolar piden menos retos. Cada día desbloquea el ocio de ese día.</div>
+      <section className={`${card} flex flex-col gap-1 px-3.5 py-2`}>
+        <h2 className="m-0 py-1.5 font-display text-xl font-semibold">Retos de {kid.name}</h2>
+        <div className="pb-1 text-[13px] text-muted">
+          Toca los días en que le toca cada uno. Los de «{GROUP_NAME}» le salen juntos en una lista y cuentan como un solo reto.
+        </div>
+        {zonesSorted(data.challenges).map((c) => {
+          const days = allDays.filter((wd) => dayItem(c.id, wd))
+          return (
+            <div key={c.id} className="flex flex-col gap-2 border-t border-chip py-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0 flex-1 text-[15px] font-extrabold">{c.name}</div>
+                <Chip small on={c.minor} label={`${c.name}: ${c.minor ? 'va' : 'no va'} en ${GROUP_NAME}`}
+                  onClick={() => upd('challenges', { id: c.id }, { minor: !c.minor })}>{GROUP_NAME}</Chip>
+              </div>
+              <div className="flex gap-1">
+                {WEEKDAYS_LETTER.map((l, i) => (
+                  <button key={i} type="button" aria-pressed={days.includes(i + 1)} aria-label={`${c.name} el ${WEEKDAYS[i].toLowerCase()}`}
+                    onClick={() => setDay(c.id, i + 1, !days.includes(i + 1))}
+                    className={`flex h-10 min-w-0 flex-1 items-center justify-center rounded-[10px] text-[13px] font-extrabold ${days.includes(i + 1) ? 'bg-ink text-white' : 'bg-bg text-ink'}`}>{l}</button>
+                ))}
+                <button type="button" onClick={() => allDays.forEach((wd) => setDay(c.id, wd, days.length < 7))}
+                  className="h-10 shrink-0 rounded-[10px] bg-chip px-2 text-[12px] font-extrabold">{days.length < 7 ? 'Todos' : 'Ninguno'}</button>
+              </div>
+            </div>
+          )
+        })}
+        <form className="flex flex-col gap-2 border-t border-chip pt-2.5" onSubmit={(e) => {
+          e.preventDefault()
+          const minor = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'minor'
+          if (newRetoAll.trim()) createReto(newRetoAll.trim(), minor)
+          setNewRetoAll('')
+        }}>
+          <input className={input} placeholder="Nuevo reto (p. ej. Mochila vacía)" aria-label="Nuevo reto" value={newRetoAll} onChange={(e) => setNewRetoAll(e.target.value)} />
+          <div className="grid grid-cols-2 gap-2">
+            <button type="submit" value="normal" className="min-h-11 rounded-xl bg-ink px-3 text-sm font-extrabold text-white disabled:opacity-40" disabled={!newRetoAll.trim()}>Añadir reto</button>
+            <button type="submit" value="minor" className="min-h-11 rounded-xl border-2 border-ink px-3 text-sm font-extrabold disabled:opacity-40" disabled={!newRetoAll.trim()}>Añadir a {GROUP_NAME}</button>
+          </div>
+          <div className="text-[13px] text-muted">Se pone todos los días; luego quitas los que no toquen.</div>
+        </form>
+      </section>
       {others.map((o) => (
         <button key={o.id} type="button" className={btnGhost} onClick={() => copyTo(o.id, o.name)}>Copiar este plan a {o.name}</button>
       ))}
@@ -257,7 +319,7 @@ export function Plan() {
               e.preventDefault()
               if (!newReto.trim()) return
               const cid = newId()
-              ins('challenges', { id: cid, name: newReto.trim(), icon: 'star', sort: data.challenges.length + 1 })
+              ins('challenges', { id: cid, name: newReto.trim(), icon: 'star', sort: data.challenges.length + 1, minor: false })
               add(editing, { kind: 'challenge', challenge_id: cid })
               setNewReto('')
             }}>
