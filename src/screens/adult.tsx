@@ -242,7 +242,8 @@ export function Tareas() {
                             // Hecha otro día de su semana o mes: no se marca aquí, está en su historial.
                             : m && l.status === 'done' ? null
                               : m ? <><Avatar m={m} size={20} />En ello</>
-                                : isDue(t, day) ? <span className="rounded-[9px] bg-chip px-2.5 py-0.5 text-accent-dark">Libre</span>
+                                // Libre: sin marca. Solo se marca lo que no es lo normal.
+                                : isDue(t, day) ? null
                                   : <span className="text-muted">Hoy no</span>}
                         </span>
                       </button>
