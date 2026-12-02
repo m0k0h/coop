@@ -179,6 +179,50 @@ export function Kid() {
       {!d.retos.length && <div className="rounded-3xl bg-white p-5 text-center text-lg">Hoy no hay retos</div>}
       {d.retos.map((r) => {
         const focus = r === next
+        if (r.items) {
+          // «Antes de jugar»: una tarjeta con sus cosas pequeñas, que se marcan una a una.
+          const pending = r.items.filter((i) => !i.done).length
+          return (
+            <div key={r.key} style={focus ? { borderColor: me.accent } : undefined}
+              className={`flex flex-col gap-1 rounded-3xl border-[3px] bg-white ${big ? 'p-4' : 'p-3'} ${focus ? '' : 'border-transparent'}`}>
+              <div className={`flex items-center pb-1 ${big ? 'gap-4' : 'gap-3'}`}>
+                <div className={`flex shrink-0 items-center justify-center bg-soft ${big ? 'size-20 rounded-[22px]' : 'size-14 rounded-2xl'}`}
+                  style={focus ? { background: me.color } : undefined}>
+                  <Icon name="list" size={big ? 46 : 30} />
+                </div>
+                <div className={`min-w-0 flex-1 ${big ? 'text-2xl leading-[30px]' : 'text-[17px] leading-6 font-extrabold'}`}>
+                  {r.name}
+                  {!big && <div className="text-[13px] font-semibold text-muted">{r.done ? 'Todo hecho' : pending === 1 ? 'Falta 1' : `Faltan ${pending}`}</div>}
+                </div>
+                {r.done ? (
+                  <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-accent text-white">
+                    <Icon name="check" size={28} stroke={3.5} label="Hecho" />
+                  </span>
+                ) : big ? (
+                  <button type="button" aria-label="Escuchar la lista" onClick={() => say(`${r.name}: ${r.items!.map((i) => i.name).join(', ')}`)}
+                    className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg">
+                    <Icon name="sound" size={26} />
+                  </button>
+                ) : null}
+              </div>
+              {r.items.map((it) => (
+                <div key={it.challengeId} className="flex items-center gap-2 border-t border-chip">
+                  <button type="button" aria-pressed={it.done} onClick={() => store.toggleChallenge(me.id, it.challengeId)}
+                    className={`flex min-w-0 flex-1 items-center text-left ${big ? 'min-h-16 gap-4' : 'min-h-12 gap-3'}`}>
+                    <span className={`flex shrink-0 items-center justify-center rounded-full border-[3px] ${big ? 'size-10' : 'size-8'} ${it.done ? 'border-accent bg-accent text-white' : 'border-line bg-white'}`}>
+                      {it.done && <Icon name="check" size={big ? 22 : 18} stroke={3.5} />}
+                    </span>
+                    <span className={`min-w-0 flex-1 ${big ? 'text-[22px] leading-7' : 'text-[15px] font-extrabold'} ${it.done ? 'text-muted line-through' : ''}`}>{it.name}</span>
+                  </button>
+                  {big && (
+                    <button type="button" aria-label={`Escuchar ${it.name}`} onClick={() => say(it.name)}
+                      className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg"><Icon name="sound" size={26} /></button>
+                  )}
+                </div>
+              ))}
+            </div>
+          )
+        }
         return (
           <div key={r.key} style={focus ? { borderColor: me.accent } : undefined}
             className={`flex flex-col gap-3.5 rounded-3xl border-[3px] bg-white ${big ? 'p-4' : 'p-3'} ${focus ? '' : 'border-transparent'}`}>

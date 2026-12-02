@@ -35,7 +35,8 @@ export type TaskLog = {
   minutes: number
   done_at: string | null
 }
-export type Challenge = { id: string; name: string; icon: string; sort: number }
+// minor: cosa pequeña; todas las del día van juntas en una tarjeta «Antes de jugar», que cuenta como un reto.
+export type Challenge = { id: string; name: string; icon: string; sort: number; minor: boolean }
 export type PlanItem = {
   id: string
   member_id: string

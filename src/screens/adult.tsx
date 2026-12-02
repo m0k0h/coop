@@ -368,7 +368,10 @@ export function Ocio() {
             {d.retos.map((reto, i) => (
               <div key={reto.key} className={`flex min-h-9 items-center gap-2.5 ${i ? 'border-t border-line' : ''}`}>
                 <Icon name="check" size={18} stroke={3} className="text-accent" />
-                <div className="flex-1 text-sm font-bold">{reto.name}</div>
+                <div className="flex-1 text-sm font-bold">
+                  {reto.name}
+                  {reto.items && <div className="text-[13px] font-semibold text-muted">{reto.items.map((x) => x.name).join(', ')}</div>}
+                </div>
                 {reto.minutes && <div className="text-[13px] text-muted">{reto.minutes} min</div>}
               </div>
             ))}

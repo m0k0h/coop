@@ -69,8 +69,8 @@ export function seed(): Data {
 
   const leer = id(), deberes = id()
   const challenges: Data['challenges'] = [
-    { id: leer, name: 'Leer 30 min', icon: 'book', sort: 1 },
-    { id: deberes, name: 'Deberes', icon: 'pencil', sort: 2 },
+    { id: leer, name: 'Leer 30 min', icon: 'book', sort: 1, minor: false },
+    { id: deberes, name: 'Deberes', icon: 'pencil', sort: 2, minor: false },
   ]
 
   const plan_items: Data['plan_items'] = []

@@ -52,7 +52,11 @@ export type Reto = {
   challengeId?: string
   task?: Task
   pick?: boolean
+  // La tarjeta «Antes de jugar»: sus cosas pequeñas, que se marcan una a una.
+  items?: { challengeId: string; name: string; done: boolean }[]
 }
+
+export const GROUP_NAME = 'Antes de jugar'
 
 export type KidDay = {
   retos: Reto[]
@@ -73,6 +77,8 @@ export function kidDay(data: Data, kid: Member, day: string): KidDay {
   const used = new Set<string>()  // tareas hechas que ya cuentan como reto
   const retos: Reto[] = []
   const activities: string[] = []
+  // Las cosas pequeñas van juntas en una sola tarjeta, donde estaría la primera de ellas.
+  let group: Reto | null = null
 
   for (const p of items) {
     if (p.kind === 'activity') activities.push(p.label ?? 'Extraescolar')
@@ -80,7 +86,10 @@ export function kidDay(data: Data, kid: Member, day: string): KidDay {
       const c = data.challenges.find((c) => c.id === p.challenge_id)
       if (!c) continue
       const isDone = data.challenge_log.some((l) => l.member_id === kid.id && l.challenge_id === c.id && l.day === day)
-      retos.push({ key: p.id, name: c.name, icon: c.icon, done: isDone, minutes: null, challengeId: c.id })
+      if (c.minor) {
+        if (!group) retos.push(group = { key: 'antes-de-jugar', name: GROUP_NAME, icon: 'list', done: false, minutes: null, items: [] })
+        group.items!.push({ challengeId: c.id, name: c.name, done: isDone })
+      } else retos.push({ key: p.id, name: c.name, icon: c.icon, done: isDone, minutes: null, challengeId: c.id })
     }
     if (p.kind === 'task') {
       const t = taskById.get(p.task_id ?? '')
@@ -102,6 +111,8 @@ export function kidDay(data: Data, kid: Member, day: string): KidDay {
       })
     }
   }
+
+  if (group) group.done = group.items!.every((i) => i.done)
 
   const reward = data.rewards.find((r) => r.member_id === kid.id)
   const extraMinutes = done.filter((l) => !used.has(l.id)).reduce((s, l) => s + l.minutes, 0)

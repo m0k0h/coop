@@ -98,8 +98,10 @@ create table if not exists challenges (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   icon text not null default 'star',
-  sort int not null default 0
+  sort int not null default 0,
+  minor boolean not null default false  -- va dentro de «Antes de jugar»
 );
+alter table challenges add column if not exists minor boolean not null default false;
 
 -- El calendario: qué tiene que hacer cada peque cada día de la semana.
 --   challenge → un reto personal            (challenge_id)
