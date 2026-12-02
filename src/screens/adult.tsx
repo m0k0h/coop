@@ -239,12 +239,11 @@ export function Tareas() {
                         <span className={`min-w-0 flex-1 text-sm font-extrabold ${off ? 'text-muted' : ''}`}>
                           {t.name}{off && <span className="sr-only"> (hoy no toca)</span>}
                         </span>
-                        <span className="text-[13px] text-muted tabular-nums">{t.minutes} min</span>
-                        {/* Solo bolitas: hecha hoy (con check) o pedida (borde punteado). Libre u otro día: nada. */}
-                        <span className="flex w-9 shrink-0 items-center justify-end">
-                          {m && l.status === 'done' && l.day === day ? <DoneToday m={m} />
-                            : m && l.status === 'claimed' ? <Claimed m={m} /> : null}
-                        </span>
+                        {/* Solo bolitas: hecha hoy (con check) o pedida (borde punteado). Libre u otro día: nada,
+                            y los minutos se quedan pegados a la derecha, sin hueco. */}
+                        {m && l.status === 'done' && l.day === day ? <DoneToday m={m} />
+                          : m && l.status === 'claimed' ? <Claimed m={m} /> : null}
+                        <span className="w-[52px] shrink-0 text-right text-[13px] text-muted tabular-nums">{t.minutes} min</span>
                       </button>
                     </div>
                   )
