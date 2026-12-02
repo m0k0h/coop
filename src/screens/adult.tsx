@@ -220,7 +220,7 @@ export function Tareas() {
               onClick={() => setClosed(open ? [...closed, z.id] : closed.filter((c) => c !== z.id))}>
               <h2 className={h2}>{z.name}</h2>
               <span className="flex items-center gap-1.5 text-[13px] font-bold text-muted">
-                {done} de {list.length} hechas<Icon name="next" size={16} stroke={2.5} className={open ? 'rotate-90' : ''} />
+                {done} de {list.length} hechas · {mins(list.reduce((sum, t) => sum + t.minutes, 0))}<Icon name="next" size={16} stroke={2.5} className={open ? 'rotate-90' : ''} />
               </span>
             </button>
             {open && (
