@@ -1,4 +1,4 @@
-// Configuración (solo adultos): tareas, tiempos, calendario de retos y premios.
+// Configuración (solo adultos): calendario de retos y premios. Las tareas se editan desde su pestaña.
 import { useState, type ReactNode } from 'react'
 import { backend } from '../lib/backend.ts'
 import { WEEKDAYS, WEEKDAYS_LETTER, WEEKDAYS_SHORT, weekday } from '../lib/dates.ts'
@@ -7,7 +7,7 @@ import type { Frequency, PlanItem } from '../lib/types.ts'
 import { newId, useStore } from '../store.tsx'
 import type { Problem } from '../lib/types.ts'
 import { problem, ProblemText } from '../ui.tsx'
-import { Avatar, BackHeader, btnGhost, btnPrimary, card, Chip, h2, Icon, nav, Page, Sheet, Stepper } from '../ui.tsx'
+import { Avatar, BackHeader, btnGhost, btnPrimary, card, Chip, Icon, nav, Page, Sheet, Stepper } from '../ui.tsx'
 
 const input = 'h-12 w-full rounded-[14px] border-2 border-line bg-white px-3.5 text-base font-bold outline-none focus:border-ink'
 const zonesSorted = <T extends { sort: number }>(z: T[]) => z.slice().sort((a, b) => a.sort - b.sort)
@@ -16,11 +16,8 @@ const zonesSorted = <T extends { sort: number }>(z: T[]) => z.slice().sort((a, b
 export function Config() {
   const { data, me, setMe } = useStore()
   const [pin, setPin] = useState(false)
-  const active = data.tasks.filter((t) => t.active).length
   const kidNames = kids(data).map((k) => k.name).join(' y ')
   const items: [string, string, string, string][] = [
-    ['/tareas', 'list', 'Tareas', `${active} tareas en ${data.zones.length} zonas. Añadir, editar y quién puede hacerlas.`],
-    ['/config/tiempos', 'clock', 'Tiempos', 'Los minutos estimados de cada tarea, que son los que suman.'],
     ['/config/calendario', 'calendar', 'Calendario', `Los retos de ${kidNames} para cada día, con sus extraescolares.`],
     ['/config/premios', 'gift', 'Premios', 'Qué desbloquea cada uno con sus retos.'],
   ]
@@ -165,35 +162,6 @@ export function TaskEdit({ id }: { id: string }) {
           </button>
         )}
       </div>
-    </Page>
-  )
-}
-
-// ───────────── Config 4 · Tiempos ─────────────
-export function Times() {
-  const { data, upd } = useStore()
-  return (
-    <Page>
-      <BackHeader to="/config" title="Tiempos" sub="Minutos estimados de cada tarea" />
-      {zonesSorted(data.zones).map((z) => {
-        const list = data.tasks.filter((t) => t.active && t.zone_id === z.id).sort(byOrder)
-        if (!list.length) return null
-        return (
-          <section key={z.id} className={`${card} flex flex-col px-3.5 pt-1 pb-2`}>
-            <div className="flex min-h-11 items-center justify-between">
-              <h2 className={h2}>{z.name}</h2>
-              <div className="text-[13px] font-bold text-muted">{list.reduce((s, t) => s + t.minutes, 0)} min en total</div>
-            </div>
-            {list.map((t) => (
-              <div key={t.id} className="flex min-h-14 items-center gap-2 border-t border-chip">
-                <div className="min-w-0 flex-1 text-sm font-extrabold">{t.name}</div>
-                <Stepper value={t.minutes} onChange={(minutes) => upd('tasks', { id: t.id }, { minutes })} label={`tiempo para ${t.name.toLowerCase()}`} />
-              </div>
-            ))}
-          </section>
-        )
-      })}
-      <div className="text-center text-[13px] text-muted">Lo que ya está hecho conserva los minutos que valía.</div>
     </Page>
   )
 }

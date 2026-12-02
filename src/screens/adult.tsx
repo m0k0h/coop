@@ -228,6 +228,7 @@ export function Tareas() {
                 {(t, handle) => {
                   const l = logOf(data, t, day)
                   const m = l && who(l.member_id)
+                  const off = !isDue(t, day)  // hoy no toca: la fila va en gris
                   return (
                     <div className="flex min-h-11 items-center border-t border-chip">
                       <button type="button" aria-label={`Mover ${t.name}`} {...handle}
@@ -235,16 +236,14 @@ export function Tareas() {
                         <Icon name="grip" size={18} />
                       </button>
                       <button type="button" onClick={() => setSel(t)} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
-                        <span className="min-w-0 flex-1 text-sm font-extrabold">{t.name}</span>
+                        <span className={`min-w-0 flex-1 text-sm font-extrabold ${off ? 'text-muted' : ''}`}>
+                          {t.name}{off && <span className="sr-only"> (hoy no toca)</span>}
+                        </span>
                         <span className="text-[13px] text-muted tabular-nums">{t.minutes} min</span>
-                        <span className="flex w-[88px] shrink-0 whitespace-nowrap items-center justify-end gap-1.5 text-xs font-extrabold">
+                        {/* Solo bolitas: hecha hoy (con check) o pedida (borde punteado). Libre u otro día: nada. */}
+                        <span className="flex w-9 shrink-0 items-center justify-end">
                           {m && l.status === 'done' && l.day === day ? <DoneToday m={m} />
-                            // Hecha otro día de su semana o mes: no se marca aquí, está en su historial.
-                            : m && l.status === 'done' ? null
-                              : m ? <><Avatar m={m} size={20} />En ello</>
-                                // Libre: sin marca. Solo se marca lo que no es lo normal.
-                                : isDue(t, day) ? null
-                                  : <span className="text-muted">Hoy no</span>}
+                            : m && l.status === 'claimed' ? <Claimed m={m} /> : null}
                         </span>
                       </button>
                     </div>
@@ -296,6 +295,16 @@ function DoneToday({ m }: { m: Member }) {
       <span className="absolute -right-1 -bottom-1 flex size-4 items-center justify-center rounded-full bg-accent text-white ring-2 ring-white">
         <Icon name="check" size={10} stroke={4} />
       </span>
+    </span>
+  )
+}
+
+// Pedida: la redondita de quien se la ha pedido, con el borde punteado.
+function Claimed({ m }: { m: Member }) {
+  return (
+    <span role="img" aria-label={`Se la ha pedido ${m.name}`}
+      className="flex size-[30px] items-center justify-center rounded-full border-2 border-dashed border-muted">
+      <Avatar m={m} size={22} />
     </span>
   )
 }
