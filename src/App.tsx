@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { backend } from './lib/backend.ts'
-import { Config, Plan, Rewards, TaskEdit, Times } from './screens/config.tsx'
+import { Config, Plan, Rewards, TaskEdit } from './screens/config.tsx'
 import { Hoy, Ocio, Semana, Tareas, Who } from './screens/adult.tsx'
 import { Kid } from './screens/kid.tsx'
 import { StoreProvider, useStore } from './store.tsx'
@@ -30,7 +30,7 @@ function Routes() {
     else if (a === 'ocio') screen = <Ocio />
     else if (a === 'semana') screen = <Semana />
     else if (a === 'tarea') screen = <TaskEdit key={b} id={b} />
-    else if (a === 'config') screen = b === 'tiempos' ? <Times /> : b === 'calendario' ? <Plan /> : b === 'premios' ? <Rewards /> : <Config />
+    else if (a === 'config') screen = b === 'calendario' ? <Plan /> : b === 'premios' ? <Rewards /> : <Config />
   }
   return (
     <>
