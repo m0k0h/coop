@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="16.36 -3.64 395.28 181.28">
+<defs>
+  <clipPath id="bc"><rect x="0" y="0" width="208" height="180"/></clipPath>
+  <mask id="bm1" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="180"><rect width="420" height="180" fill="#fff"/><path d="M215.4 68.9A40 40 0 0 1 192.9 98.3" stroke="#000" stroke-width="32" fill="none"/></mask>
+  <mask id="bm2" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="180"><rect width="420" height="180" fill="#fff"/><path d="M200.6 55.1A40 40 0 0 1 223.1 25.7" stroke="#000" stroke-width="32" fill="none"/></mask>
+</defs>
+<g fill="none" stroke-width="22">
+  <g mask="url(#bm2)">
+    <g mask="url(#bm1)">
+      <path d="M110.3 33.7A40 40 0 1 0 110.3 90.3" stroke="#FFFFFF" stroke-linecap="round"/>
+      <path d="M147.8 90.4L208 150L268.2 90.4" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M147.8 90.4L208 150L268.2 90.4" stroke="#E8375C" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#bc)"/>
+      <circle cx="240" cy="62" r="40" stroke="#FFFFFF"/>
+    </g>
+    <circle cx="176" cy="62" r="40" stroke="#E8375C"/>
+  </g>
+  <path d="M200.6 55.1A40 40 0 0 1 223.1 25.7" stroke="#FFFFFF"/>
+  <circle cx="346" cy="62" r="40" stroke="#FFFFFF"/>
+  <path d="M306 22V152" stroke="#FFFFFF" stroke-linecap="round"/>
+</g>
+</svg>
