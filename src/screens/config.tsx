@@ -171,14 +171,13 @@ export function TaskEdit({ id }: { id: string }) {
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7]
 
 // Una fila de reto: en qué días le toca.
-function DaysRow({ name, days, onDay, minor, onMinor, onDelete }: {
-  name: string; days: number[]; onDay(wd: number): void; minor?: boolean; onMinor?(): void; onDelete(): void
+function DaysRow({ name, days, onDay, onDelete }: {
+  name: string; days: number[]; onDay(wd: number): void; onDelete(): void
 }) {
   return (
     <div className="flex flex-col gap-2 border-t border-chip py-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1 text-[15px] font-extrabold">{name}</div>
-        {onMinor && <Chip small on={!!minor} label={`${name}: ${minor ? 'es' : 'no es'} imprescindible`} onClick={onMinor}>Imprescindible</Chip>}
         <button type="button" aria-label={`Borrar ${name}`} onClick={onDelete}
           className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-bg text-accent-dark"><Icon name="trash" size={18} /></button>
       </div>
@@ -236,10 +235,8 @@ export function Plan() {
   const retoRow = (c: Challenge) => {
     const days = ALL_DAYS.filter((wd) => dayItem(c.id, wd))
     return (
-      <DaysRow key={c.id} name={c.name} days={days} minor={c.minor}
-        onDay={(wd) => setDay(c.id, wd, !days.includes(wd))}
-        onMinor={c.minor ? () => upd('challenges', { id: c.id }, { minor: false }) : undefined}
-        onDelete={() => removeReto(c)} />
+      <DaysRow key={c.id} name={c.name} days={days}
+        onDay={(wd) => setDay(c.id, wd, !days.includes(wd))} onDelete={() => removeReto(c)} />
     )
   }
   // Borrar un reto: sale del plan de este peque; si nadie más lo tiene, se retira
