@@ -102,6 +102,8 @@ create table if not exists challenges (
   minor boolean not null default false  -- va dentro de «Antes de jugar»
 );
 alter table challenges add column if not exists minor boolean not null default false;
+-- Borrar un reto lo retira: el historial (challenge_log) se conserva.
+alter table challenges add column if not exists active boolean not null default true;
 
 -- El calendario: qué tiene que hacer cada peque cada día de la semana.
 --   challenge → un reto personal            (challenge_id)

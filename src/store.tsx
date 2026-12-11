@@ -49,6 +49,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [meId, setMeId] = useState<string | null>(null)
   const [error, setError] = useState<Problem | null>(null)
   const dataRef = useRef<Data | null>(null)
+  const queue = useRef<Promise<void>>(Promise.resolve())
   dataRef.current = data
 
   const reload = useCallback(async () => {
@@ -84,7 +85,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (!data) return null
     const run = (local: (d: Data) => Data, remote: () => Promise<void>) => {
       setData((d) => d && local(d))
-      remote().catch((e: Error) => {
+      // Se guardan en fila, en el orden en que se hacen: así un reto nuevo existe
+      // antes de ponerlo en el calendario (si no, la base de datos lo rechaza).
+      queue.current = queue.current.then(remote).catch((e: Error) => {
         setError(problem('No se ha podido guardar el último cambio.', e))
         reload()
       })

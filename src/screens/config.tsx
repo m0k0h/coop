@@ -171,14 +171,16 @@ export function TaskEdit({ id }: { id: string }) {
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7]
 
 // Una fila de reto: en qué días le toca.
-function DaysRow({ name, days, onDay, minor, onMinor }: {
-  name: string; days: number[]; onDay(wd: number): void; minor?: boolean; onMinor?(): void
+function DaysRow({ name, days, onDay, minor, onMinor, onDelete }: {
+  name: string; days: number[]; onDay(wd: number): void; minor?: boolean; onMinor?(): void; onDelete(): void
 }) {
   return (
     <div className="flex flex-col gap-2 border-t border-chip py-2.5">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1 text-[15px] font-extrabold">{name}</div>
         {onMinor && <Chip small on={!!minor} label={`${name}: ${minor ? 'es' : 'no es'} imprescindible`} onClick={onMinor}>Imprescindible</Chip>}
+        <button type="button" aria-label={`Borrar ${name}`} onClick={onDelete}
+          className="flex size-10 shrink-0 items-center justify-center rounded-[10px] bg-bg text-accent-dark"><Icon name="trash" size={18} /></button>
       </div>
       <div className="flex gap-1">
         {WEEKDAYS_LETTER.map((l, i) => (
@@ -219,10 +221,11 @@ export function Plan() {
   }
   // Si ya existe un reto con ese nombre (p. ej. creado para el otro peque), se reutiliza.
   const createReto = (name: string, minor: boolean, wds: number[]) => {
+    // Uno borrado con el mismo nombre vuelve, con su historial.
     const same = data.challenges.find((c) => c.name.trim().toLowerCase() === name.toLowerCase())
     const cid = same?.id ?? newId()
     if (!same) ins('challenges', { id: cid, name, icon: minor ? 'check' : 'star', sort: data.challenges.length + 1, minor })
-    else if (same.minor !== minor) upd('challenges', { id: cid }, { minor })
+    else if (same.minor !== minor || same.active === false) upd('challenges', { id: cid }, { minor, active: true })
     wds.forEach((wd) => setDay(cid, wd, true))
   }
   const copyTo = (otherId: string, name: string) => {
@@ -235,10 +238,22 @@ export function Plan() {
     return (
       <DaysRow key={c.id} name={c.name} days={days} minor={c.minor}
         onDay={(wd) => setDay(c.id, wd, !days.includes(wd))}
-        onMinor={c.minor ? () => upd('challenges', { id: c.id }, { minor: false }) : undefined} />
+        onMinor={c.minor ? () => upd('challenges', { id: c.id }, { minor: false }) : undefined}
+        onDelete={() => removeReto(c)} />
     )
   }
+  // Borrar un reto: sale del plan de este peque; si nadie más lo tiene, se retira
+  // (no se borra de verdad, para conservar el historial de cuándo lo hizo cada uno).
+  const removeReto = (c: Challenge) => {
+    if (!confirm(`¿Borrar «${c.name}» del plan de ${kid.name}?`)) return
+    del('plan_items', { member_id: kid.id, kind: 'challenge', challenge_id: c.id })
+    if (!usedByOthers(c.id)) upd('challenges', { id: c.id }, { active: false })
+  }
+  const usedByOthers = (cid: string) =>
+    data.plan_items.some((p) => p.member_id !== kid.id && p.kind === 'challenge' && p.challenge_id === cid)
+  // Salen los retos de este peque y los que no tiene nadie (recién creados o sin días).
   const sorted = zonesSorted(data.challenges)
+    .filter((c) => c.active !== false && (!usedByOthers(c.id) || ALL_DAYS.some((wd) => dayItem(c.id, wd))))
   const musts = sorted.filter((c) => c.minor)
   const rest = sorted.filter((c) => !c.minor)
 
@@ -316,7 +331,7 @@ export function Plan() {
       {showConfig && <>
 
       <section className={`${card} flex flex-col gap-1 px-3.5 py-2`}>
-        <h2 className="m-0 pt-1.5 font-display text-xl font-semibold">Otros retos</h2>
+        <h2 className="m-0 pt-1.5 font-display text-xl font-semibold">Retos</h2>
         <div className="pb-1 text-[13px] text-muted">Deberes, leer, piano… Toca los días en que le toca cada uno.</div>
         {rest.map(retoRow)}
         {addForm(newOther, setNewOther, 'Nuevo reto (p. ej. Leer 30 min)', (n) => createReto(n, false, ALL_DAYS),
@@ -357,7 +372,7 @@ export function Plan() {
               )}
             </div>
           </Field>
-          <Field label="Otros retos">
+          <Field label="Retos">
             <div className="flex flex-wrap gap-2">
               {rest.map((c) => {
                 const it = cur.find((p) => p.kind === 'challenge' && p.challenge_id === c.id)

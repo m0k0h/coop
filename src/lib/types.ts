@@ -36,7 +36,9 @@ export type TaskLog = {
   done_at: string | null
 }
 // minor: cosa pequeña; todas las del día van juntas en una tarjeta «Antes de jugar», que cuenta como un reto.
-export type Challenge = { id: string; name: string; icon: string; sort: number; minor: boolean }
+// active: false = borrado. No se borra de verdad, para no perder el historial de cuándo se hizo.
+// (Sin la columna en la base de datos, llega sin valor: cuenta como activo.)
+export type Challenge = { id: string; name: string; icon: string; sort: number; minor: boolean; active?: boolean }
 export type PlanItem = {
   id: string
   member_id: string
