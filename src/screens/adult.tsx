@@ -3,10 +3,11 @@ import { useEffect, useState } from 'react'
 import { backend } from '../lib/backend.ts'
 import { addDays, dayMonth, longDate, mins, relDay, weekStart } from '../lib/dates.ts'
 import {
-  adults, byOrder, canDo, doneOn, freeTasks, groupByZone, iconOf, isDue, kidDay, kids, logOf, minutesOn,
+  adults, byOrder, canDo, doneOn, freeTasks, GROUP_NAME, groupByZone, iconOf, isDue, isMinorItem, kidDay, kids, logOf,
+  minutesOn, planLabel, planOf,
 } from '../lib/logic.ts'
 import type { Member, Task, TaskLog } from '../lib/types.ts'
-import { useStore } from '../store.tsx'
+import { newId, useStore } from '../store.tsx'
 import { SortableList } from './sortable.tsx'
 import { Avatar, btnGhost, btnPrimary, card, Chip, h2, h3, Icon, inkOn, Logo, nav, Page, PinSheet, Sheet } from '../ui.tsx'
 
@@ -73,8 +74,10 @@ export function Who() {
 
 // ───────────── 1 · Hoy en casa ─────────────
 export function Hoy() {
-  const { data, day, me, doneTask } = useStore()
+  const { data, day, me, doneTask, approveUnlock } = useStore()
   if (!me) return null
+  // Peques que han acabado y esperan el OK: lo primero que se ve al entrar.
+  const waiting = kids(data).map((k) => ({ k, d: kidDay(data, k, day) })).filter((x) => x.d.unlock?.status === 'requested')
   const mine = data.tasks.filter((t) => isDue(t, day) && logOf(data, t, day)?.status === 'claimed' && logOf(data, t, day)?.member_id === me.id)
   const free = freeTasks(data, day, me.id).filter((t) => t.frequency === 'daily')
   const doneToday = doneOn(data, day).length
@@ -100,6 +103,26 @@ export function Hoy() {
           <a href="#/" aria-label={`Cambiar de persona (ahora ${me.name})`} className="flex size-11 items-center justify-center"><Avatar m={me} size={44} /></a>
         </div>
       </header>
+      {waiting.map(({ k, d }) => (
+        <section key={k.id} className="flex flex-col gap-3 rounded-[20px] bg-accent p-4 text-white">
+          <div className="flex items-center gap-3">
+            <Avatar m={k} size={48} />
+            <div className="min-w-0 flex-1">
+              <div className="font-display text-xl leading-6 font-semibold">{k.name} pide su premio</div>
+              <div className="text-[13px] leading-[18px] font-bold">
+                Ha hecho sus {d.retos.length} retos · {d.granted} min {data.rewards.find((r) => r.member_id === k.id)?.label ?? ''}
+              </div>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-2.5">
+            <a href="#/ocio" className="flex min-h-12 items-center justify-center rounded-[14px] border-2 border-white px-3 text-[15px] font-extrabold">Ver retos</a>
+            <button type="button" onClick={() => approveUnlock(k.id, me.id)}
+              className="flex min-h-12 items-center justify-center gap-2 rounded-[14px] bg-white px-3 text-[15px] font-extrabold text-accent-dark">
+              <Icon name="unlock" size={18} stroke={2.5} />Desbloquear
+            </button>
+          </div>
+        </section>
+      ))}
       <section className="flex items-center justify-between gap-3 rounded-[20px] bg-ink p-4 text-white">
         <div className="flex flex-col gap-0.5">
           <div className="font-display text-lg font-semibold">Cooperación de hoy</div>
@@ -342,6 +365,7 @@ function TaskHistory({ task }: { task: Task }) {
 // ───────────── 3 · Ocio: dar el OK al premio ─────────────
 export function Ocio() {
   const { data, day, me, approveUnlock, denyUnlock } = useStore()
+  const [retocar, setRetocar] = useState<Member | null>(null)
   if (!me) return null
   const all = kids(data).map((k) => ({ k, d: kidDay(data, k, day), r: data.rewards.find((r) => r.member_id === k.id) }))
   const waiting = all.filter((x) => x.d.unlock?.status === 'requested')
@@ -411,14 +435,60 @@ export function Ocio() {
                 <div className="text-[15px] leading-5 font-extrabold">{k.name}</div>
                 <div className="text-[13px] leading-[18px] text-muted">
                   {!d.retos.length ? 'Hoy no tiene retos' : d.unlock?.status === 'denied' ? 'Le has dicho que todavía no' : `${d.doneCount} de ${d.retos.length} retos hechos`}
+                  {d.retos.length > 0 && !d.mustDone && ` · falta «${GROUP_NAME}»`}
                 </div>
               </div>
-              <Icon name="lock" stroke={2.5} label="Bloqueado" />
+              {d.allDone ? (
+                <button type="button" onClick={() => approveUnlock(k.id, me.id)}
+                  className="min-h-11 shrink-0 rounded-xl bg-accent px-3 text-[13px] font-extrabold text-white">Desbloquear</button>
+              ) : (
+                <button type="button" onClick={() => setRetocar(k)}
+                  className="min-h-11 shrink-0 rounded-xl bg-chip px-3 text-[13px] font-extrabold">Retocar hoy</button>
+              )}
             </div>
           ))}
         </section>
       )}
+      {retocar && <RetocarHoy kid={retocar} onClose={() => setRetocar(null)} />}
     </Page>
+  )
+}
+
+// Quitar retos solo hoy, por lo que pase en el día («hoy llegamos tarde»). El calendario no se toca.
+function RetocarHoy({ kid, onClose }: { kid: Member; onClose(): void }) {
+  const { data, day, ins, del } = useStore()
+  const { all, skipped } = planOf(data, kid.id, day)
+  const list = all.filter((p) => p.kind !== 'activity')
+  // Las imprescindibles al final, como las ve el peque.
+  const rows = [...list.filter((p) => !isMinorItem(data, p)), ...list.filter((p) => isMinorItem(data, p))]
+  const toggle = (planItemId: string) => {
+    const s = data.plan_skips.find((s) => s.plan_item_id === planItemId && s.day === day)
+    if (s) del('plan_skips', { id: s.id })
+    else ins('plan_skips', { id: newId(), member_id: kid.id, day, plan_item_id: planItemId })
+  }
+  return (
+    <Sheet title={`Hoy de ${kid.name}`} onClose={onClose}>
+      <div className="text-[13px] text-muted">Quita lo que hoy no toca. Solo vale para hoy: mañana vuelve lo del calendario.</div>
+      {!rows.length && <div className="text-sm font-bold">Hoy no tiene retos en el calendario.</div>}
+      <div className="flex flex-col">
+        {rows.map((p, i) => {
+          const off = skipped.has(p.id)
+          const must = isMinorItem(data, p)
+          return (
+            <div key={p.id} className={`flex min-h-12 items-center gap-3 ${i ? 'border-t border-chip' : ''}`}>
+              <div className={`min-w-0 flex-1 text-[15px] font-extrabold ${off ? 'text-muted line-through' : ''}`}>
+                {planLabel(data, p)}
+                {must && <div className="text-[12px] font-bold text-accent-dark no-underline">Imprescindible</div>}
+              </div>
+              <Chip small on={!off} label={`${planLabel(data, p)}: ${off ? 'hoy no' : 'toca'}`} onClick={() => toggle(p.id)}>
+                {off ? 'Hoy no' : 'Toca'}
+              </Chip>
+            </div>
+          )
+        })}
+      </div>
+      <button type="button" className={btnPrimary} onClick={onClose}>Listo</button>
+    </Sheet>
   )
 }
 

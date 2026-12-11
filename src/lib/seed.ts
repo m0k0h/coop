@@ -72,6 +72,13 @@ export function seed(): Data {
     { id: leer, name: 'Leer 30 min', icon: 'book', sort: 1, minor: false },
     { id: deberes, name: 'Deberes', icon: 'pencil', sort: 2, minor: false },
   ]
+  // Imprescindibles de los laborables («Antes de jugar»): sin ellas no hay premio.
+  const musts = ['Colgar la mochila', 'Vaciar la mochila', 'Mirar la carpeta', 'Recoger la ropa', 'Mesa recogida', 'Pijama puesto']
+    .map((name) => {
+      const cid = id()
+      challenges.push({ id: cid, name, icon: 'check', sort: challenges.length + 1, minor: true })
+      return cid
+    })
 
   const plan_items: Data['plan_items'] = []
   const item = (member_id: string, weekday: number, p: Partial<Data['plan_items'][number]> & { kind: Data['plan_items'][number]['kind'] }) =>
@@ -79,6 +86,7 @@ export function seed(): Data {
   for (let d = 1; d <= 7; d++) {
     // Haru: leer y deberes; martes y jueves hay extraescolar y no toca tarea de casa.
     const extraescolar = d === 2 || d === 4
+    if (d <= 5) for (const cid of musts) item(haru, d, { kind: 'challenge', challenge_id: cid })
     if (extraescolar) item(haru, d, { kind: 'activity', label: 'Extraescolar' })
     item(haru, d, { kind: 'challenge', challenge_id: leer })
     if (d !== 6) item(haru, d, { kind: 'challenge', challenge_id: deberes })
@@ -95,6 +103,6 @@ export function seed(): Data {
       { member_id: lain, label: 'de dibujos', minutes: 30, extra: false, cap_minutes: 30 },
     ],
     settings: [{ id: 1, house_reward: 'Peli en familia' }],
-    task_log: [], challenge_log: [], unlocks: [],
+    task_log: [], challenge_log: [], unlocks: [], plan_skips: [],
   }
 }

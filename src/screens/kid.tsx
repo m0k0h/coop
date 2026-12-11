@@ -1,11 +1,10 @@
 // Pantallas de los peques: sus retos, pedir el premio y candado abierto.
 // «big» es la versión de Lain: mayúsculas, pocas palabras, iconos y botones enormes.
 import { useEffect, useState } from 'react'
-import { adults, byOrder, freeTasks, groupByZone, iconOf, kidDay, logOf, type Reto } from '../lib/logic.ts'
+import { byOrder, freeTasks, groupByZone, iconOf, kidDay, logOf, type Reto } from '../lib/logic.ts'
 import type { Task } from '../lib/types.ts'
-import type { Member } from '../lib/types.ts'
 import { useStore } from '../store.tsx'
-import { Avatar, h3, Icon, Page, PinSheet, Sheet, Star } from '../ui.tsx'
+import { Avatar, h3, Icon, Page, Sheet, Star } from '../ui.tsx'
 
 const say = (text: string) => {
   if (!('speechSynthesis' in window)) return
@@ -30,7 +29,6 @@ export function Kid() {
   const big = me.view === 'simple'
   const d = kidDay(data, me, day)
   const [picking, setPicking] = useState(false)
-  const [pinFor, setPinFor] = useState<Member | null>(null)
 
   // Con todo hecho, el premio se pide solo: así los adultos lo ven también en su móvil.
   const ask = d.allDone && !d.unlock
@@ -140,23 +138,12 @@ export function Kid() {
           {denied ? 'Todavía no' : '¡Todo hecho!'}
         </h1>
         <div className={`text-center ${big ? 'text-[28px] leading-[34px]' : 'text-lg font-extrabold'}`}>
-          {denied ? 'Habla con papá o mamá' : 'Pide tu premio'}
+          {denied ? 'Habla con papá o mamá' : 'Ya lo saben papá y mamá'}
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-3.5 self-stretch">
-          {adults(data).map((a) => (
-            <button key={a.id} type="button" onClick={() => setPinFor(a)}
-              className={`flex flex-col items-center justify-center gap-3 rounded-[28px] bg-white ${big ? 'h-[180px]' : 'h-[150px]'}`}>
-              <Avatar m={a} size={big ? 96 : 72} />
-              <span className={big ? 'text-[26px] leading-[30px]' : 'font-display text-xl font-semibold'}>{a.name}</span>
-            </button>
-          ))}
-        </div>
-        <div className="mt-auto text-center font-sans text-[13px] leading-[18px] font-bold tracking-normal text-muted normal-case">
-          Para adultos: toca tu nombre y pon el PIN para desbloquear su premio aquí mismo. También puedes darle el OK desde tu móvil, en Ocio.
-        </div>
-        {pinFor && (
-          <PinSheet member={pinFor} reason={`PIN para abrir el premio de ${me.name}`} onClose={() => setPinFor(null)}
-            onOk={() => { store.approveUnlock(me.id, pinFor.id); setPinFor(null) }} />
+        {!denied && (
+          <div className={`text-center ${big ? 'text-[22px] leading-7' : 'text-[15px] font-bold text-muted'}`}>
+            {big ? 'Te darán el OK desde su móvil' : 'Te darán el OK desde su móvil y aquí verás tu premio.'}
+          </div>
         )}
       </div>
     )
@@ -183,11 +170,11 @@ export function Kid() {
           // «Antes de jugar»: una tarjeta con sus cosas pequeñas, que se marcan una a una.
           const pending = r.items.filter((i) => !i.done).length
           return (
-            <div key={r.key} style={focus ? { borderColor: me.accent } : undefined}
-              className={`flex flex-col gap-1 rounded-3xl border-[3px] bg-white ${big ? 'p-4' : 'p-3'} ${focus ? '' : 'border-transparent'}`}>
+            // Fondo con el color del peque, para que se distinga del resto de retos.
+            <div key={r.key} style={{ background: `color-mix(in srgb, ${me.color} 40%, white)`, ...(focus ? { borderColor: me.accent } : {}) }}
+              className={`flex flex-col gap-1 rounded-3xl border-[3px] ${big ? 'p-4' : 'p-3'} ${focus ? '' : 'border-transparent'}`}>
               <div className={`flex items-center pb-1 ${big ? 'gap-4' : 'gap-3'}`}>
-                <div className={`flex shrink-0 items-center justify-center bg-soft ${big ? 'size-20 rounded-[22px]' : 'size-14 rounded-2xl'}`}
-                  style={focus ? { background: me.color } : undefined}>
+                <div className={`flex shrink-0 items-center justify-center bg-white ${big ? 'size-20 rounded-[22px]' : 'size-14 rounded-2xl'}`}>
                   <Icon name="list" size={big ? 46 : 30} />
                 </div>
                 <div className={`min-w-0 flex-1 ${big ? 'text-2xl leading-[30px]' : 'text-[17px] leading-6 font-extrabold'}`}>
@@ -200,13 +187,13 @@ export function Kid() {
                   </span>
                 ) : big ? (
                   <button type="button" aria-label="Escuchar la lista" onClick={() => say(`${r.name}: ${r.items!.map((i) => i.name).join(', ')}`)}
-                    className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg">
+                    className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white">
                     <Icon name="sound" size={26} />
                   </button>
                 ) : null}
               </div>
               {r.items.map((it) => (
-                <div key={it.challengeId} className="flex items-center gap-2 border-t border-chip">
+                <div key={it.challengeId} className="flex items-center gap-2 border-t border-white/70">
                   <button type="button" aria-pressed={it.done} onClick={() => store.toggleChallenge(me.id, it.challengeId)}
                     className={`flex min-w-0 flex-1 items-center text-left ${big ? 'min-h-16 gap-4' : 'min-h-12 gap-3'}`}>
                     <span className={`flex shrink-0 items-center justify-center rounded-full border-[3px] ${big ? 'size-10' : 'size-8'} ${it.done ? 'border-accent bg-accent text-white' : 'border-line bg-white'}`}>
@@ -216,7 +203,7 @@ export function Kid() {
                   </button>
                   {big && (
                     <button type="button" aria-label={`Escuchar ${it.name}`} onClick={() => say(it.name)}
-                      className="flex size-12 shrink-0 items-center justify-center rounded-full bg-bg"><Icon name="sound" size={26} /></button>
+                      className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white"><Icon name="sound" size={26} /></button>
                   )}
                 </div>
               ))}

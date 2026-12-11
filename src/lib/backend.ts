@@ -4,6 +4,8 @@ import { seed } from './seed.ts'
 import { LOG_TABLES, TABLES, type Data, type Row, type Table, type TaskLog } from './types.ts'
 
 type Match = Record<string, string | number>
+// Tablas que llegaron más tarde: si su cambio no está ejecutado, se cargan vacías en vez de fallar.
+const OPTIONAL_TABLES: Table[] = ['plan_skips']
 
 export interface Backend {
   demo: boolean
@@ -59,7 +61,12 @@ function supabaseBackend(url: string, key: string): Backend {
       await Promise.all(TABLES.map(async (t) => {
         let q = sb.from(t).select('*')
         if (LOG_TABLES.includes(t)) q = q.gte('day', since)
-        out[t] = check(await q).data ?? []
+        const r = await q
+        // Una tabla nueva cuyo cambio aún no se ha ejecutado en Supabase no tumba la app: llega vacía.
+        if (r.error && OPTIONAL_TABLES.includes(t)) {
+          console.warn(`Coop: falta la tabla ${t} en Supabase (${r.error.message}). Ejecuta su cambio en supabase/cambios/.`)
+          out[t] = []
+        } else out[t] = check(r).data ?? []
       }))
       return out as Data
     },
@@ -85,7 +92,12 @@ function demoBackend(): Backend {
   const read = (): Store => {
     try {
       const raw = localStorage.getItem(KEY)
-      if (raw) return JSON.parse(raw)
+      if (raw) {
+        const saved: Store = JSON.parse(raw)
+        // Tablas que llegaron después de guardar la demo: empiezan vacías.
+        for (const t of TABLES) saved.data[t] ??= [] as never
+        return saved
+      }
     } catch { /* sin almacenamiento: se empieza de cero */ }
     return { data: seed(), pins: {} }
   }

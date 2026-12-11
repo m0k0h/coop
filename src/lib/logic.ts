@@ -1,6 +1,6 @@
 // Las reglas de Coop, calculadas a partir de los datos.
 import { monthStart, weekStart, weekday } from './dates.ts'
-import type { Data, Member, Task, TaskLog, Unlock } from './types.ts'
+import type { Data, Member, PlanItem, Task, TaskLog, Unlock } from './types.ts'
 
 export const periodStart = (t: Task, day: string) =>
   t.frequency === 'daily' ? day : t.frequency === 'weekly' ? weekStart(day) : monthStart(day)
@@ -52,32 +52,54 @@ export type Reto = {
   challengeId?: string
   task?: Task
   pick?: boolean
-  // La tarjeta «Antes de jugar»: sus cosas pequeñas, que se marcan una a una.
+  // La tarjeta «Antes de jugar»: las imprescindibles, que se marcan una a una.
   items?: { challengeId: string; name: string; done: boolean }[]
 }
 
+// Las imprescindibles: cosas pequeñas de cada día (colgar la mochila, el pijama…).
+// Van juntas en una tarjeta, siempre la última, y sin ellas no hay premio.
 export const GROUP_NAME = 'Antes de jugar'
+
+export const LABORABLES = [1, 2, 3, 4, 5]
+
+export const isMinorItem = (data: Data, p: PlanItem) =>
+  p.kind === 'challenge' && !!data.challenges.find((c) => c.id === p.challenge_id)?.minor
+
+// Cómo se llama una línea del calendario.
+export const planLabel = (data: Data, p: PlanItem) =>
+  p.kind === 'activity' ? (p.label ?? 'Extraescolar')
+    : p.kind === 'challenge' ? (data.challenges.find((c) => c.id === p.challenge_id)?.name ?? 'Reto')
+      : p.kind === 'task' ? (data.tasks.find((t) => t.id === p.task_id)?.name ?? 'Tarea')
+        : p.count === 1 ? 'Una tarea de casa' : `${p.count} tareas de casa`
+
+// Lo que dice el calendario para un peque un día, contando lo que un adulto ha quitado solo ese día.
+export const planOf = (data: Data, memberId: string, day: string) => {
+  const all = data.plan_items
+    .filter((p) => p.member_id === memberId && p.weekday === weekday(day))
+    .sort((a, b) => a.sort - b.sort)
+  const skipped = new Set(data.plan_skips.filter((s) => s.member_id === memberId && s.day === day).map((s) => s.plan_item_id))
+  return { all, items: all.filter((p) => !skipped.has(p.id)), skipped }
+}
 
 export type KidDay = {
   retos: Reto[]
   activities: string[]
   doneCount: number
   allDone: boolean
+  mustDone: boolean     // ¿hechas las imprescindibles? (si no hay, sí)
   extraMinutes: number  // minutos de tareas hechas de más
   granted: number       // minutos de ocio del día, con extras y tope
   unlock?: Unlock
 }
 
 export function kidDay(data: Data, kid: Member, day: string): KidDay {
-  const items = data.plan_items
-    .filter((p) => p.member_id === kid.id && p.weekday === weekday(day))
-    .sort((a, b) => a.sort - b.sort)
+  const { items } = planOf(data, kid.id, day)
   const done = doneOn(data, day, kid.id).sort((a, b) => (a.done_at ?? '').localeCompare(b.done_at ?? ''))
   const taskById = new Map(data.tasks.map((t) => [t.id, t]))
   const used = new Set<string>()  // tareas hechas que ya cuentan como reto
   const retos: Reto[] = []
   const activities: string[] = []
-  // Las cosas pequeñas van juntas en una sola tarjeta, donde estaría la primera de ellas.
+  // Las imprescindibles van juntas en una sola tarjeta, después del último reto.
   let group: Reto | null = null
 
   for (const p of items) {
@@ -87,7 +109,7 @@ export function kidDay(data: Data, kid: Member, day: string): KidDay {
       if (!c) continue
       const isDone = data.challenge_log.some((l) => l.member_id === kid.id && l.challenge_id === c.id && l.day === day)
       if (c.minor) {
-        if (!group) retos.push(group = { key: 'antes-de-jugar', name: GROUP_NAME, icon: 'list', done: false, minutes: null, items: [] })
+        if (!group) group = { key: 'antes-de-jugar', name: GROUP_NAME, icon: 'list', done: false, minutes: null, items: [] }
         group.items!.push({ challengeId: c.id, name: c.name, done: isDone })
       } else retos.push({ key: p.id, name: c.name, icon: c.icon, done: isDone, minutes: null, challengeId: c.id })
     }
@@ -112,7 +134,10 @@ export function kidDay(data: Data, kid: Member, day: string): KidDay {
     }
   }
 
-  if (group) group.done = group.items!.every((i) => i.done)
+  if (group) {
+    group.done = group.items!.every((i) => i.done)
+    retos.push(group)
+  }
 
   const reward = data.rewards.find((r) => r.member_id === kid.id)
   const extraMinutes = done.filter((l) => !used.has(l.id)).reduce((s, l) => s + l.minutes, 0)
@@ -121,6 +146,7 @@ export function kidDay(data: Data, kid: Member, day: string): KidDay {
   const doneCount = retos.filter((r) => r.done).length
   return {
     retos, activities, doneCount, allDone: retos.length > 0 && doneCount === retos.length,
+    mustDone: !group || group.done,
     extraMinutes, granted,
     unlock: data.unlocks.find((u) => u.member_id === kid.id && u.day === day),
   }

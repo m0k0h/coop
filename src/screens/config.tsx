@@ -2,8 +2,8 @@
 import { useState, type ReactNode } from 'react'
 import { backend } from '../lib/backend.ts'
 import { WEEKDAYS, WEEKDAYS_LETTER, WEEKDAYS_SHORT, weekday } from '../lib/dates.ts'
-import { byOrder, canDo, GROUP_NAME, kids, nextSort } from '../lib/logic.ts'
-import type { Frequency, PlanItem } from '../lib/types.ts'
+import { byOrder, canDo, GROUP_NAME, isMinorItem, kids, LABORABLES, nextSort, planLabel } from '../lib/logic.ts'
+import type { Challenge, Frequency, PlanItem } from '../lib/types.ts'
 import { newId, useStore } from '../store.tsx'
 import type { Problem } from '../lib/types.ts'
 import { problem, ProblemText } from '../ui.tsx'
@@ -167,27 +167,48 @@ export function TaskEdit({ id }: { id: string }) {
 }
 
 // ───────────── Config 5 · Calendario ─────────────
+// Cada día de la semana, los retos con sus días y las imprescindibles (se ponen una vez para toda la semana).
+const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7]
+
+// Una fila de reto: en qué días le toca.
+function DaysRow({ name, days, onDay, minor, onMinor }: {
+  name: string; days: number[]; onDay(wd: number): void; minor?: boolean; onMinor?(): void
+}) {
+  return (
+    <div className="flex flex-col gap-2 border-t border-chip py-2.5">
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 text-[15px] font-extrabold">{name}</div>
+        {onMinor && <Chip small on={!!minor} label={`${name}: ${minor ? 'es' : 'no es'} imprescindible`} onClick={onMinor}>Imprescindible</Chip>}
+      </div>
+      <div className="flex gap-1">
+        {WEEKDAYS_LETTER.map((l, i) => (
+          <button key={i} type="button" aria-pressed={days.includes(i + 1)} aria-label={`${name} el ${WEEKDAYS[i].toLowerCase()}`}
+            onClick={() => onDay(i + 1)}
+            className={`flex h-10 min-w-0 flex-1 items-center justify-center rounded-[10px] text-[13px] font-extrabold ${i === 5 ? 'ml-1.5' : ''} ${days.includes(i + 1) ? 'bg-ink text-white' : 'bg-bg text-ink'}`}>{l}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
 export function Plan() {
   const { data, day, ins, upd, del } = useStore()
   const ks = kids(data)
   const [kidId, setKidId] = useState(ks[0]?.id)
   const [editing, setEditing] = useState<number | null>(null)
   const [newReto, setNewReto] = useState('')
-  const [newRetoAll, setNewRetoAll] = useState('')
+  const [newMust, setNewMust] = useState('')
+  const [newOther, setNewOther] = useState('')
+  const [showConfig, setShowConfig] = useState(false)
   const kid = ks.find((k) => k.id === kidId)
   if (!kid) return <Page><BackHeader to="/config" title="Calendario" /></Page>
 
   const itemsOf = (member: string, wd: number) =>
     data.plan_items.filter((p) => p.member_id === member && p.weekday === wd).sort((a, b) => a.sort - b.sort)
-  const label = (p: PlanItem) =>
-    p.kind === 'activity' ? (p.label ?? 'Extraescolar')
-      : p.kind === 'challenge' ? data.challenges.find((c) => c.id === p.challenge_id)?.name
-        : p.kind === 'task' ? data.tasks.find((t) => t.id === p.task_id)?.name
-          : p.count === 1 ? 'Tarea casa' : `${p.count} tareas casa`
   const add = (wd: number, p: Partial<PlanItem> & { kind: PlanItem['kind'] }) =>
     ins('plan_items', { id: newId(), member_id: kid.id, weekday: wd, challenge_id: null, task_id: null, count: 1, label: null, sort: Date.now() % 1e9, ...p })
   const others = ks.filter((k) => k.id !== kid.id)
-  const isMinor = (p: PlanItem) => p.kind === 'challenge' && !!data.challenges.find((c) => c.id === p.challenge_id)?.minor
+  const isMinor = (p: PlanItem) => isMinorItem(data, p)
   // Un reto personal en un día de este peque: lo pone o lo quita.
   const dayItem = (cid: string, wd: number) =>
     data.plan_items.find((p) => p.member_id === kid.id && p.weekday === wd && p.kind === 'challenge' && p.challenge_id === cid)
@@ -196,25 +217,49 @@ export function Plan() {
     if (on && !it) add(wd, { kind: 'challenge', challenge_id: cid })
     if (!on && it) del('plan_items', { id: it.id })
   }
-  const allDays = [1, 2, 3, 4, 5, 6, 7]
   // Si ya existe un reto con ese nombre (p. ej. creado para el otro peque), se reutiliza.
-  const createReto = (name: string, minor: boolean) => {
+  const createReto = (name: string, minor: boolean, wds: number[]) => {
     const same = data.challenges.find((c) => c.name.trim().toLowerCase() === name.toLowerCase())
     const cid = same?.id ?? newId()
     if (!same) ins('challenges', { id: cid, name, icon: minor ? 'check' : 'star', sort: data.challenges.length + 1, minor })
     else if (same.minor !== minor) upd('challenges', { id: cid }, { minor })
-    allDays.forEach((wd) => setDay(cid, wd, true))
+    wds.forEach((wd) => setDay(cid, wd, true))
   }
   const copyTo = (otherId: string, name: string) => {
     if (!confirm(`¿Copiar el plan de ${kid.name} a ${name}? Se sustituye el suyo.`)) return
     del('plan_items', { member_id: otherId })
     data.plan_items.filter((p) => p.member_id === kid.id).forEach((p) => ins('plan_items', { ...p, id: newId(), member_id: otherId }))
   }
+  const retoRow = (c: Challenge) => {
+    const days = ALL_DAYS.filter((wd) => dayItem(c.id, wd))
+    return (
+      <DaysRow key={c.id} name={c.name} days={days} minor={c.minor}
+        onDay={(wd) => setDay(c.id, wd, !days.includes(wd))}
+        onMinor={c.minor ? () => upd('challenges', { id: c.id }, { minor: false }) : undefined} />
+    )
+  }
+  const sorted = zonesSorted(data.challenges)
+  const musts = sorted.filter((c) => c.minor)
+  const rest = sorted.filter((c) => !c.minor)
 
   const cur = editing ? itemsOf(kid.id, editing) : []
   const activity = cur.find((p) => p.kind === 'activity')
   const any = cur.find((p) => p.kind === 'any_task')
   const kidTasks = data.tasks.filter((t) => t.active && t.frequency === 'daily' && canDo(data, t, kid.id)).sort(byOrder)
+  const addForm = (value: string, set: (v: string) => void, placeholder: string, onAdd: (name: string) => void, hint: string) => (
+    <form className="flex flex-col gap-2 border-t border-chip pt-2.5" onSubmit={(e) => {
+      e.preventDefault()
+      if (value.trim()) onAdd(value.trim())
+      set('')
+    }}>
+      <div className="flex gap-2">
+        <input className={input} placeholder={placeholder} aria-label={placeholder} value={value} onChange={(e) => set(e.target.value)} />
+        <button type="submit" disabled={!value.trim()} aria-label="Añadir"
+          className="flex size-12 shrink-0 items-center justify-center rounded-[14px] bg-ink text-white disabled:opacity-40"><Icon name="plus" stroke={2.5} /></button>
+      </div>
+      <div className="text-[13px] text-muted">{hint}</div>
+    </form>
+  )
 
   return (
     <Page>
@@ -227,76 +272,80 @@ export function Plan() {
           </button>
         ))}
       </div>
-      <section className={`${card} flex flex-col px-3.5 py-1`}>
+
+      {/* El resultado: cómo le queda cada día. Con el color del peque, para no confundirlo con lo que se configura abajo. */}
+      <section className="flex flex-col rounded-[20px] px-3.5 py-1" style={{ background: `color-mix(in srgb, ${kid.color} 40%, white)` }}>
+        <h2 className="m-0 pt-2.5 font-display text-xl font-semibold">Así queda su semana</h2>
+        <div className="pb-1.5 text-[13px] text-muted">Sale de lo que configuras abajo. Con el lápiz, lo de un día concreto: extraescolar y tareas de casa.</div>
         {WEEKDAYS_SHORT.map((d, i) => {
           const list = itemsOf(kid.id, i + 1)
+          const nMust = list.filter(isMinor).length
           return (
-            <div key={d} className={`flex min-h-14 items-center gap-2.5 py-1.5 ${i ? 'border-t border-chip' : ''}`}>
+            <div key={d} className={`flex min-h-14 items-center gap-2.5 py-1.5 ${i ? 'border-t border-white/70' : ''} ${i === 5 ? '!border-t-2 !border-white' : ''}`}>
               <div className="w-10 shrink-0 text-sm font-extrabold">
                 {d}{weekday(day) === i + 1 && <div className="text-[11px] font-extrabold text-accent">Hoy</div>}
               </div>
               <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
-                {list.filter((p) => !isMinor(p)).map((p) => (
-                  <span key={p.id} className={`rounded-[9px] px-2 py-1 text-xs font-extrabold ${p.kind === 'activity' ? 'bg-ink text-white' : 'bg-chip'}`}>{label(p)}</span>
-                ))}
-                {list.some(isMinor) && (
-                  <span className="rounded-[9px] bg-soft px-2 py-1 text-xs font-extrabold text-accent-dark">{GROUP_NAME} · {list.filter(isMinor).length}</span>
+                {nMust > 0 && (
+                  <span className="rounded-[9px] bg-white px-2 py-1 text-xs font-extrabold text-accent-dark">{GROUP_NAME} · {nMust}</span>
                 )}
+                {list.filter((p) => !isMinor(p)).map((p) => (
+                  <span key={p.id} className={`rounded-[9px] px-2 py-1 text-xs font-extrabold ${p.kind === 'activity' ? 'bg-ink text-white' : 'bg-white'}`}>{planLabel(data, p)}</span>
+                ))}
                 {!list.length && <span className="text-[13px] text-muted">Sin retos</span>}
               </div>
               <button type="button" aria-label={`Editar ${WEEKDAYS[i].toLowerCase()}`} onClick={() => setEditing(i + 1)}
-                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-bg"><Icon name="pencil" size={18} /></button>
+                className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-white"><Icon name="pencil" size={18} /></button>
             </div>
           )
         })}
       </section>
-      <div className="text-[13px] text-muted">Los días con extraescolar piden menos retos. Cada día desbloquea el ocio de ese día.</div>
+      <div className="text-[13px] text-muted">
+        Los días con extraescolar piden menos retos. Si un día pasa algo, desde «Premios» puedes quitarle un reto solo para hoy.
+      </div>
+
+      {/* Lo que se configura va plegado: casi siempre se viene a mirar la semana. */}
+      <button type="button" aria-expanded={showConfig} onClick={() => setShowConfig(!showConfig)}
+        className="mt-3 flex min-h-12 items-center justify-between gap-2 border-t-2 border-line pt-3 text-left">
+        <span className="flex flex-col">
+          <span className="text-[13px] font-extrabold tracking-[1px] text-muted uppercase">Configurar</span>
+          {!showConfig && <span className="text-[13px] text-muted">Retos, imprescindibles y copiar el plan</span>}
+        </span>
+        <Icon name="next" size={20} stroke={2.5} className={`text-muted transition-transform ${showConfig ? '-rotate-90' : 'rotate-90'}`} />
+      </button>
+      {showConfig && <>
+
       <section className={`${card} flex flex-col gap-1 px-3.5 py-2`}>
-        <h2 className="m-0 py-1.5 font-display text-xl font-semibold">Retos de {kid.name}</h2>
-        <div className="pb-1 text-[13px] text-muted">
-          Toca los días en que le toca cada uno. Los de «{GROUP_NAME}» le salen juntos en una lista y cuentan como un solo reto.
-        </div>
-        {zonesSorted(data.challenges).map((c) => {
-          const days = allDays.filter((wd) => dayItem(c.id, wd))
-          return (
-            <div key={c.id} className="flex flex-col gap-2 border-t border-chip py-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0 flex-1 text-[15px] font-extrabold">{c.name}</div>
-                <Chip small on={c.minor} label={`${c.name}: ${c.minor ? 'va' : 'no va'} en ${GROUP_NAME}`}
-                  onClick={() => upd('challenges', { id: c.id }, { minor: !c.minor })}>{GROUP_NAME}</Chip>
-              </div>
-              <div className="flex gap-1">
-                {WEEKDAYS_LETTER.map((l, i) => (
-                  <button key={i} type="button" aria-pressed={days.includes(i + 1)} aria-label={`${c.name} el ${WEEKDAYS[i].toLowerCase()}`}
-                    onClick={() => setDay(c.id, i + 1, !days.includes(i + 1))}
-                    className={`flex h-10 min-w-0 flex-1 items-center justify-center rounded-[10px] text-[13px] font-extrabold ${days.includes(i + 1) ? 'bg-ink text-white' : 'bg-bg text-ink'}`}>{l}</button>
-                ))}
-                <button type="button" onClick={() => allDays.forEach((wd) => setDay(c.id, wd, days.length < 7))}
-                  className="h-10 shrink-0 rounded-[10px] bg-chip px-2 text-[12px] font-extrabold">{days.length < 7 ? 'Todos' : 'Ninguno'}</button>
-              </div>
-            </div>
-          )
-        })}
-        <form className="flex flex-col gap-2 border-t border-chip pt-2.5" onSubmit={(e) => {
-          e.preventDefault()
-          const minor = (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'minor'
-          if (newRetoAll.trim()) createReto(newRetoAll.trim(), minor)
-          setNewRetoAll('')
-        }}>
-          <input className={input} placeholder="Nuevo reto (p. ej. Mochila vacía)" aria-label="Nuevo reto" value={newRetoAll} onChange={(e) => setNewRetoAll(e.target.value)} />
-          <div className="grid grid-cols-2 gap-2">
-            <button type="submit" value="normal" className="min-h-11 rounded-xl bg-ink px-3 text-sm font-extrabold text-white disabled:opacity-40" disabled={!newRetoAll.trim()}>Añadir reto</button>
-            <button type="submit" value="minor" className="min-h-11 rounded-xl border-2 border-ink px-3 text-sm font-extrabold disabled:opacity-40" disabled={!newRetoAll.trim()}>Añadir a {GROUP_NAME}</button>
-          </div>
-          <div className="text-[13px] text-muted">Se pone todos los días; luego quitas los que no toquen.</div>
-        </form>
+        <h2 className="m-0 pt-1.5 font-display text-xl font-semibold">Otros retos</h2>
+        <div className="pb-1 text-[13px] text-muted">Deberes, leer, piano… Toca los días en que le toca cada uno.</div>
+        {rest.map(retoRow)}
+        {addForm(newOther, setNewOther, 'Nuevo reto (p. ej. Leer 30 min)', (n) => createReto(n, false, ALL_DAYS),
+          'Se pone todos los días; luego quitas los que no toquen.')}
       </section>
+      <section className={`${card} flex flex-col gap-1 px-3.5 py-2`}>
+        <h2 className="m-0 pt-1.5 font-display text-xl font-semibold">Imprescindibles</h2>
+        <div className="pb-1 text-[13px] text-muted">
+          Lo de cada día sin excusa. A {kid.name} le salen juntas en «{GROUP_NAME}», después del último reto,
+          y sin ellas no hay premio aunque haya hecho lo demás.
+        </div>
+        {musts.map(retoRow)}
+        {addForm(newMust, setNewMust, 'Nueva (p. ej. Colgar la mochila)', (n) => createReto(n, true, LABORABLES),
+          'Se pone en los laborables; luego la ajustas.')}
+      </section>
+
       {others.map((o) => (
         <button key={o.id} type="button" className={btnGhost} onClick={() => copyTo(o.id, o.name)}>Copiar este plan a {o.name}</button>
       ))}
+      </>}
 
       {editing && (
         <Sheet title={`${WEEKDAYS[editing - 1]} de ${kid.name}`} onClose={() => setEditing(null)}>
+          {cur.some(isMinor) && (
+            <div className="rounded-[14px] bg-soft px-3 py-2 text-[13px] font-bold text-accent-dark">
+              {GROUP_NAME}: {cur.filter(isMinor).map((p) => planLabel(data, p)).join(', ')}.
+              <div className="font-semibold">Se cambian en «Imprescindibles».</div>
+            </div>
+          )}
           <Field label="Extraescolar" hint="Solo informa: no es un reto.">
             <div className="flex gap-2">
               <Chip on={!!activity} onClick={() => (activity ? del('plan_items', { id: activity.id }) : add(editing, { kind: 'activity', label: 'Extraescolar', sort: -1 }))}>
@@ -308,9 +357,9 @@ export function Plan() {
               )}
             </div>
           </Field>
-          <Field label="Retos personales">
+          <Field label="Otros retos">
             <div className="flex flex-wrap gap-2">
-              {zonesSorted(data.challenges).map((c) => {
+              {rest.map((c) => {
                 const it = cur.find((p) => p.kind === 'challenge' && p.challenge_id === c.id)
                 return <Chip key={c.id} on={!!it} onClick={() => (it ? del('plan_items', { id: it.id }) : add(editing, { kind: 'challenge', challenge_id: c.id }))}>{c.name}</Chip>
               })}

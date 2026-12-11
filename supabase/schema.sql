@@ -120,6 +120,15 @@ create table if not exists plan_items (
   sort int not null default 0
 );
 
+-- Retocar un día: un adulto quita un reto del calendario solo ese día («hoy llegamos tarde»).
+create table if not exists plan_skips (
+  id uuid primary key default gen_random_uuid(),
+  member_id uuid not null references members on delete cascade,
+  day date not null,
+  plan_item_id uuid not null references plan_items on delete cascade,
+  unique (plan_item_id, day)
+);
+
 create table if not exists challenge_log (
   id uuid primary key default gen_random_uuid(),
   member_id uuid not null references members on delete cascade,
@@ -167,7 +176,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['members', 'zones', 'tasks', 'task_members', 'task_log', 'challenges',
-                           'plan_items', 'challenge_log', 'rewards', 'settings', 'unlocks']
+                           'plan_items', 'plan_skips', 'challenge_log', 'rewards', 'settings', 'unlocks']
   loop
     execute format('alter table %I enable row level security', t);
     execute format('drop policy if exists family on %I', t);
@@ -218,7 +227,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['members', 'zones', 'tasks', 'task_members', 'task_log', 'challenges',
-                           'plan_items', 'challenge_log', 'rewards', 'settings', 'unlocks']
+                           'plan_items', 'plan_skips', 'challenge_log', 'rewards', 'settings', 'unlocks']
   loop
     if not exists (select 1 from pg_publication_tables
                    where pubname = 'supabase_realtime' and schemaname = 'coop' and tablename = t) then

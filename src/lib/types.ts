@@ -48,6 +48,8 @@ export type PlanItem = {
   label: string | null
   sort: number
 }
+// Un reto del calendario que un adulto quita solo para un día («hoy llegamos tarde»).
+export type PlanSkip = { id: string; member_id: string; day: string; plan_item_id: string }
 export type ChallengeLog = { id: string; member_id: string; challenge_id: string; day: string }
 export type Reward = { member_id: string; label: string; minutes: number; extra: boolean; cap_minutes: number }
 export type Settings = { id: number; house_reward: string }
@@ -70,6 +72,7 @@ export type Data = {
   task_log: TaskLog[]
   challenges: Challenge[]
   plan_items: PlanItem[]
+  plan_skips: PlanSkip[]
   challenge_log: ChallengeLog[]
   rewards: Reward[]
   settings: Settings[]
@@ -80,7 +83,7 @@ export type Row<T extends Table> = Data[T][number]
 
 export const TABLES: Table[] = [
   'members', 'zones', 'tasks', 'task_members', 'task_log', 'challenges',
-  'plan_items', 'challenge_log', 'rewards', 'settings', 'unlocks',
+  'plan_items', 'plan_skips', 'challenge_log', 'rewards', 'settings', 'unlocks',
 ]
 // Tablas con historial: solo se carga lo reciente.
-export const LOG_TABLES: Table[] = ['task_log', 'challenge_log', 'unlocks']
+export const LOG_TABLES: Table[] = ['task_log', 'challenge_log', 'unlocks', 'plan_skips']

@@ -147,12 +147,22 @@ function DemoNote() {
 
 const TABS = [['hoy', 'Hoy', 'home'], ['tareas', 'Tareas', 'list'], ['ocio', 'Ocio', 'game'], ['semana', 'Semana', 'bars']]
 function TabBar({ current }: { current: string }) {
+  const { data, day } = useStore()
+  // Premios que esperan el OK de un adulto: se avisa en la pestaña Ocio.
+  const waiting = data.unlocks.filter((u) => u.day === day && u.status === 'requested').length
   return (
     <nav aria-label="Secciones" className="sticky bottom-0 grid grid-cols-4 border-t border-line bg-white px-2 pt-1.5 pb-[max(14px,env(safe-area-inset-bottom))]">
       {TABS.map(([id, label, icon]) => (
         <a key={id} href={`#/${id}`} aria-current={current === id ? 'page' : undefined}
           className={`flex h-[52px] flex-col items-center justify-center gap-0.5 text-xs font-extrabold ${current === id ? 'text-accent' : 'text-muted'}`}>
-          <Icon name={icon} />{label}
+          <span className="relative">
+            <Icon name={icon} />
+            {id === 'ocio' && waiting > 0 && (
+              <span className="absolute -top-1.5 -right-2.5 flex size-[18px] items-center justify-center rounded-full bg-accent text-[11px] text-white"
+                aria-label={`${waiting} esperan tu OK`}>{waiting}</span>
+            )}
+          </span>
+          {label}
         </a>
       ))}
     </nav>
