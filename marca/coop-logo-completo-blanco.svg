@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2.10 10.15 569.70 179.95">
+<g transform="translate(-10 0)"><defs>
+  <clipPath id="hc"><rect x="0" y="0" width="100" height="200"/></clipPath>
+  <mask id="hm1" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><path d="M108.6 93.9A36 36 0 0 1 85.1 118.2" stroke="#000" stroke-width="28" fill="none"/></mask>
+  <mask id="hm2" maskUnits="userSpaceOnUse" x="0" y="0" width="200" height="200"><rect width="200" height="200" fill="#fff"/><path d="M91.4 74.1A36 36 0 0 1 114.9 49.8" stroke="#000" stroke-width="28" fill="none"/></mask>
+</defs>
+<g fill="none" stroke-width="18">
+  <g mask="url(#hm2)">
+    <g mask="url(#hm1)">
+      <path d="M48.8 109.7L100 160L151.2 109.7" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M48.8 109.7L100 160L151.2 109.7" stroke="#E8375C" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#hc)"/>
+      <circle cx="126" cy="84" r="36" stroke="#FFFFFF"/>
+    </g>
+    <circle cx="74" cy="84" r="36" stroke="#E8375C"/>
+  </g>
+  <path d="M91.4 74.1A36 36 0 0 1 114.9 49.8" stroke="#FFFFFF"/>
+</g></g>
+<g transform="translate(205 22) scale(0.86)"><defs>
+  <clipPath id="ic"><rect x="0" y="0" width="208" height="180"/></clipPath>
+  <mask id="im1" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="180"><rect width="420" height="180" fill="#fff"/><path d="M215.4 68.9A40 40 0 0 1 192.9 98.3" stroke="#000" stroke-width="32" fill="none"/></mask>
+  <mask id="im2" maskUnits="userSpaceOnUse" x="0" y="0" width="420" height="180"><rect width="420" height="180" fill="#fff"/><path d="M200.6 55.1A40 40 0 0 1 223.1 25.7" stroke="#000" stroke-width="32" fill="none"/></mask>
+</defs>
+<g fill="none" stroke-width="22">
+  <g mask="url(#im2)">
+    <g mask="url(#im1)">
+      <path d="M110.3 33.7A40 40 0 1 0 110.3 90.3" stroke="#FFFFFF" stroke-linecap="round"/>
+      <path d="M147.8 90.4L208 150L268.2 90.4" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M147.8 90.4L208 150L268.2 90.4" stroke="#E8375C" stroke-linecap="round" stroke-linejoin="round" clip-path="url(#ic)"/>
+      <circle cx="240" cy="62" r="40" stroke="#FFFFFF"/>
+    </g>
+    <circle cx="176" cy="62" r="40" stroke="#E8375C"/>
+  </g>
+  <path d="M200.6 55.1A40 40 0 0 1 223.1 25.7" stroke="#FFFFFF"/>
+  <circle cx="346" cy="62" r="40" stroke="#FFFFFF"/>
+  <path d="M306 22V152" stroke="#FFFFFF" stroke-linecap="round"/>
+</g></g>
+</svg>
